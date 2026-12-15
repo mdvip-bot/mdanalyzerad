@@ -204,7 +204,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit,serverTimestamp,arrayUnion} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit,serverTimestamp,arrayUnion,increment} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const ADMIN_EMAILS = ["mdanalyzerhtto@gmail.com"];
 const ADMIN_UIDS   = ["3BamPOOJCoW6KKvgv97laF6t4mI2"];
@@ -213,6 +213,7 @@ const FIREBASE_CONFIG = {apiKey:"AIzaSyD1qdVVbnZaupb64g31GcouHNs1cA_6YG4",authDo
   storageBucket:"mdanalyzer-e7564.firebasestorage.app",messagingSenderId:"104236654213",appId:"1:104236654213:web:81e754c12bc970db8a53ec",measurementId:"G-RWPPF5YPMS"};
 const app = initializeApp(FIREBASE_CONFIG), auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id), DAY = 864e5, STATUSES = ['Active','TP1 Hit','TP2 Hit','SL Hit','Closed'];
+const ELBL = {pair:'Pair',direction:'Direction',timeframe:'Timeframe',status:'Status',entry:'Entry',stopLoss:'Stop loss',tp1:'TP1',tp2:'TP2',note:'Notes'};
 const PAIRS = 'XAU/USD XAG/USD BTC/USD EUR/USD GBP/USD USD/JPY USD/CHF AUDUSD USD/CAD NZD/USD EUR/JPY GBP/JPY EUR/GBP AUD/JPY'.split(' ');
 $('pairs').replaceChildren(...PAIRS.map(p => new Option(p)));
 $('sf').status.replaceChildren(...STATUSES.map(s => new Option(s)));
@@ -289,7 +290,12 @@ sf.onsubmit = async e => { e.preventDefault();
   $('sfErr').textContent = bad; if(bad) return;
   $('sfGo').disabled = true;
   try{
-    if(editId){ await updateDoc(doc(db,'signals',editId), {...d, updatedAt:serverTimestamp()}); toast('Signal updated.'); }
+    if(editId){
+      const old = signals.find(x => x.id === editId) || {}, changed = Object.keys(ELBL).filter(k => String(d[k] ?? '') !== String(old[k] ?? ''));
+      if(!changed.length){ toast('No changes to save.'); resetSf(); return; }
+      await updateDoc(doc(db,'signals',editId), {...d, updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:changed, editCount:increment(1)});
+      toast('Signal Edit published, live for all users (' + changed.map(k => ELBL[k]).join(', ') + ').');
+    }
     else{ await addDoc(collection(db,'signals'), {...d, published:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:admin.email || admin.uid}); toast('Signal published.'); }
     resetSf();
   }catch(x){ fail(x); } finally{ $('sfGo').disabled = false; }
@@ -298,7 +304,7 @@ function rSig(){
   $('sigCount').textContent = signals.length + ' total · ' + signals.filter(s => s.status === 'Active').length + ' active';
   $('sigList').replaceChildren(...(signals.length ? signals.map(s => {
     const st = h('select'); st.setAttribute('aria-label','Status'); STATUSES.forEach(x => st.add(new Option(x))); st.value = STATUSES.includes(s.status) ? s.status : 'Active';
-    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, updatedAt:serverTimestamp()}).then(() => toast('Status set to ' + st.value + '.'), fail);
+    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:['status'], editCount:increment(1)}).then(() => toast('Status set to ' + st.value + '.'), fail);
     const edit = h('button','btn sm','Edit'), del = h('button','btn sm danger','Delete');
     edit.onclick = () => { const f = sf.elements; editId = s.id; f.pair.value = s.pair || ''; f.direction.value = s.direction; f.timeframe.value = s.timeframe; f.status.value = st.value;
       f.entry.value = s.entry || ''; f.stopLoss.value = s.stopLoss || ''; f.tp1.value = s.tp1 || ''; f.tp2.value = s.tp2 || ''; f.note.value = s.note || '';
@@ -307,7 +313,7 @@ function rSig(){
     const lv = (k, v) => h('div','', h('span','',k), v ? String(v) : '—');
     return h('article','card sig ' + s.direction, h('div','top', h('b','',s.pair), h('span','dir ' + s.direction, s.direction), h('span','pill none',s.timeframe), h('span','sp'), st),
       h('div','lv', lv('Entry',s.entry), lv('Stop loss',s.stopLoss), lv('TP1',s.tp1), s.tp2 ? lv('TP2',s.tp2) : ''),
-      s.note ? h('p','muted',s.note) : '', h('div','top', h('span','muted small','Published ' + fT(ms(s.createdAt)) + ' · Updated ' + fT(ms(s.updatedAt))), h('span','sp'), edit, del));
+      s.note ? h('p','muted',s.note) : '', h('div','top', h('span','muted small','Published ' + fT(ms(s.createdAt)) + ' · Updated ' + fT(ms(s.updatedAt)) + (s.editCount ? ' · Edited ' + s.editCount + '×' : '')), h('span','sp'), edit, del));
   }) : [h('div','empty','No signals yet. Publish the first one above.')]));
 }
 
