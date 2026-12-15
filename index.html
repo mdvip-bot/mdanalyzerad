@@ -8,14 +8,10 @@
 <title>MD AUTO ANALYZER · Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath d='M5 23l7-8 5 4 10-11' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E">
-<!--
-  SETUP: 1) Put your admin email(s) / UID(s) in ADMIN_EMAILS / ADMIN_UIDS in the script below.
-         2) Publish the Firestore rules shown in the "Security rules" box at the bottom of this page.
-  The allowlist in this file only hides the UI. The Firestore rules are what actually protect your data.
--->
 <style>
 :root{--bg:#f8fafc;--panel:#fff;--raise:#f1f5f9;--line:#e2e8f0;--ink:#090d16;--text:#111827;--muted:#475569;--blue:#2563eb;--blue2:#1d4ed8;--tint:#eff6ff;
---mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;--sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;--sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--sidebar-w:230px}
 *{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
 html,body{background:var(--bg);color:var(--text);font:13px/1.45 var(--sans)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -29,13 +25,28 @@ label{display:block;font-size:11.5px;font-weight:600;color:var(--muted)}label>*{
 .btn:hover{border-color:#94a3b8}.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}.btn.primary:hover{background:var(--blue2);border-color:var(--blue2)}
 .btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}.btn.blue:hover{background:var(--blue2)}
 .btn.sm{min-height:28px;padding:2px 10px;font-size:12px}.btn.danger{border-color:var(--ink);color:var(--ink)}.btn.danger:hover{background:var(--ink);color:#fff}
-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 16px;background:rgba(255,255,255,.85);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .brand{font-weight:800;font-size:15px;letter-spacing:.07em;color:var(--ink)}.brand span{color:var(--blue)}.brand small{font-weight:600;color:var(--muted);letter-spacing:0;margin-left:8px}
-nav{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none}
-nav button{padding:6px 16px;border-radius:999px;font-weight:600;color:var(--muted);white-space:nowrap}
-nav button[aria-selected="true"]{background:var(--tint);color:var(--blue2)}
-.who{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
-main{max-width:1100px;margin:0 auto;padding:16px}
+
+/* ---- LAYOUT: SIDEBAR + CONTENT ---- */
+#app{display:flex;min-height:100vh}
+.sidebar{width:var(--sidebar-w);flex-shrink:0;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;padding:14px 10px;z-index:30}
+.sidebar .brand{font-size:14px;padding:4px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:10px;white-space:nowrap}
+.sidebar nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.sidebar nav button{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:9px;font-weight:600;color:var(--muted);text-align:left;width:100%;white-space:nowrap;font-size:13px}
+.sidebar nav button:hover{background:var(--raise);color:var(--text)}
+.sidebar nav button[aria-selected="true"]{background:var(--tint);color:var(--blue2)}
+.sidebar nav .pill{margin-left:auto;font-size:10px;padding:1px 8px}
+.sidebar .who{display:flex;flex-direction:column;gap:8px;padding:12px 8px 4px;border-top:1px solid var(--line);margin-top:10px;font-size:11.5px;color:var(--muted)}
+.sidebar .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.main-wrap{flex:1;min-width:0;display:flex;flex-direction:column}
+.mobile-bar{display:none;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:25}
+.mobile-bar .brand{font-size:14px}
+.mobile-bar .sp{flex:1}
+.hamburger{display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:8px}
+.hamburger span{display:block;width:20px;height:2px;background:var(--ink);border-radius:2px;transition:.2s}
+.sidebar-backdrop{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:29}
+main{max-width:1100px;margin:0 auto;padding:16px;width:100%}
+
 h2{font-size:16px;color:var(--ink);margin-bottom:10px}h3{font-size:13px;color:var(--ink)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.w{grid-column:1/-1}
@@ -66,9 +77,28 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .gate{min-height:100vh;display:grid;place-items:center;padding:16px;background:radial-gradient(800px 480px at 12% 8%,#2563eb26,transparent 62%),var(--bg)}
 .gbox{width:min(400px,100%);background:#fff;border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 30px 80px #0f172a2e}
 .gbox .brand{margin-bottom:4px}.gbox form{display:grid;gap:10px;margin-top:14px}.err{color:var(--ink);font-weight:600;margin-top:8px}
+
+/* ---- RESPONSIVE: sidebar collapses to drawer ---- */
+@media (max-width:860px){
+  .sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .25s ease;box-shadow:0 0 40px rgba(0,0,0,.15)}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-backdrop.show{display:block}
+  .mobile-bar{display:flex}
+  main{padding:12px}
+  .grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+}
+@media (max-width:520px){
+  .grid{grid-template-columns:1fr}
+  .top{flex-direction:column;align-items:stretch}
+  .top .sp{display:none}
+  .top select{width:100%}
+  .bar input{max-width:none}
+}
 </style>
 </head>
 <body>
+
+<!-- ========== AUTH GATE ========== -->
 <div class="gate" id="gate"><div class="gbox">
   <div class="brand"><span>MD</span> AUTO ANALYZER<small>Admin</small></div>
   <p class="muted" id="gMsg">Sign in with an admin account to continue.</p>
@@ -78,58 +108,90 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   <p class="err small" id="gErr" role="alert"></p>
 </div></div>
 
+<!-- ========== APP ========== -->
 <div id="app" hidden>
-<header>
-  <div class="brand"><span>MD</span> AUTO ANALYZER<small>Admin</small></div>
-  <nav role="tablist" id="tabs"><button role="tab" data-t="signals" aria-selected="true">Signals</button><button role="tab" data-t="vip" aria-selected="false">VIP Members</button><button role="tab" data-t="members" aria-selected="false">Members</button><button role="tab" data-t="notifs" aria-selected="false">Notifications</button><button role="tab" data-t="payments" aria-selected="false">Payments <span class="pill active" id="payBadge" hidden>0</span></button></nav>
-  <div class="who"><span id="me"></span><button class="btn sm" id="out">Sign out</button></div>
-</header>
-<main>
-<!-- ============ SIGNALS ============ -->
-<section id="t-signals">
-  <form id="sf" class="card"><h2 id="sfTitle">Publish a signal</h2><div class="grid">
-    <label>Pair<input name="pair" list="pairs" placeholder="XAU/USD" required></label>
-    <label>Direction<select name="direction"><option>BUY</option><option>SELL</option></select></label>
-    <label>Timeframe<select name="timeframe"><option>1m</option><option>5m</option><option>15m</option><option selected>1H</option><option>4H</option><option>1D</option><option>1W</option></select></label>
-    <label>Status<select name="status"></select></label>
-    <label>Entry<input name="entry" inputmode="decimal" required></label><label>Stop loss<input name="stopLoss" inputmode="decimal" required></label>
-    <label>TP1<input name="tp1" inputmode="decimal" required></label><label>TP2 (optional)<input name="tp2" inputmode="decimal"></label>
-    <label class="w">Note<textarea name="note" placeholder="Reason, risk advice, what to watch"></textarea></label></div>
-    <div class="bar" style="margin:10px 0 0"><button class="btn primary" id="sfGo">Publish signal</button><button type="button" class="btn" id="sfCancel" hidden>Cancel edit</button><span class="muted small" id="sfErr"></span></div>
-    <datalist id="pairs"></datalist></form>
-  <div class="bar"><h2 style="margin:0">All signals</h2><span class="muted small" id="sigCount"></span></div>
-  <div id="sigList"></div>
-</section>
-<!-- ============ VIP MEMBERS ============ -->
-<section id="t-vip" hidden>
-  <div class="bar"><div class="seg" id="vipSeg"><button data-f="all" aria-pressed="true">All VIP</button><button data-f="active" aria-pressed="false">Active</button><button data-f="expired" aria-pressed="false">Expired</button></div><span class="sp"></span><button class="btn blue" id="vipAdd">Add VIP</button></div>
-  <div class="card tw" style="padding:0"><table><thead><tr><th>Member</th><th>Status</th><th>Started</th><th>Expires</th><th>Actions</th></tr></thead><tbody id="vipBody"></tbody></table></div>
-  <p class="muted small">Expired VIPs are switched to <b>isVip: false</b> / <b>vipStatus: "expired"</b> automatically (on load and every 30 seconds while this page is open). Their details and VIP history stay in this list.</p>
-</section>
-<!-- ============ MEMBERS ============ -->
-<section id="t-members" hidden>
-  <div class="bar"><input id="mQ" type="search" placeholder="Search name, email or UID" aria-label="Search members"><div class="seg" id="mSeg"><button data-f="all" aria-pressed="true">All</button><button data-f="online" aria-pressed="false">Online</button><button data-f="vip" aria-pressed="false">VIP</button><button data-f="std" aria-pressed="false">Standard</button></div><span class="sp"></span><button class="btn sm" id="resetAll">Reset credits for all standard members</button><span class="muted small" id="mCount"></span></div>
-  <div class="card tw" style="padding:0"><table><thead><tr><th>Name</th><th>Email / UID</th><th>Provider</th><th>VIP</th><th>Credits</th><th>Last login</th><th>Presence</th><th></th></tr></thead><tbody id="mBody"></tbody></table></div>
-</section>
-<!-- ============ NOTIFICATIONS ============ -->
-<section id="t-notifs" hidden>
-  <form id="nf" class="card"><h2>Send an update</h2><div class="grid">
-    <label class="w">Title<input name="title" maxlength="120" required></label><label class="w">Message<textarea name="message" maxlength="600" required></textarea></label></div>
-    <h3 style="margin:12px 0 8px">Audience</h3>
-    <div class="radios"><label><input type="radio" name="mode" value="all" checked>All logged-in members<div class="muted small" style="font-weight:400">targetMode "all" · shown to every member who is logged in</div></label>
-    <label><input type="radio" name="mode" value="selected_vip">Selected logged-in VIP members<div class="muted small" style="font-weight:400">targetMode "selected_vip" · only the VIPs you tick below</div></label></div>
-    <div id="vipPick" hidden style="margin-top:10px"><label class="chk" style="background:var(--tint);font-weight:700"><input type="checkbox" id="pickAll">Select all logged-in VIPs</label><div id="pickList"></div></div>
-    <div class="bar" style="margin:12px 0 0"><button class="btn primary" id="nfGo">Send notification</button><span class="muted small" id="nfErr"></span></div></form>
-  <h2>Sent history</h2><div id="nList"></div>
-</section>
-<!-- ============ PAYMENTS ============ -->
-<section id="t-payments" hidden>
-  <div class="bar"><div class="seg" id="paySeg"><button data-f="pending" aria-pressed="true">Pending</button><button data-f="approved" aria-pressed="false">Approved</button><button data-f="rejected" aria-pressed="false">Rejected</button><button data-f="all" aria-pressed="false">All</button></div><span class="sp"></span><span class="muted small" id="payCount"></span></div>
-  <div id="payList"></div>
-  <p class="muted small">Approving a payment turns VIP on (or extends it) for that member automatically. Prices and payment details are set at the top of vip.html.</p>
-</section>
-<details class="card"><summary>Security rules (copy into Firebase Console → Firestore → Rules)</summary><pre id="rules"></pre></details>
-</main></div>
+
+  <!-- sidebar backdrop (mobile) -->
+  <div class="sidebar-backdrop" id="sbBackdrop"></div>
+
+  <!-- sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span>MD</span> AUTO ANALYZER<small>Admin</small></div>
+    <nav role="tablist" id="tabs">
+      <button role="tab" data-t="signals" aria-selected="true">📈 Signals</button>
+      <button role="tab" data-t="vip" aria-selected="false">⭐ VIP Members</button>
+      <button role="tab" data-t="members" aria-selected="false">👥 Members</button>
+      <button role="tab" data-t="notifs" aria-selected="false">🔔 Notifications</button>
+      <button role="tab" data-t="payments" aria-selected="false">💳 Payments <span class="pill active" id="payBadge" hidden>0</span></button>
+    </nav>
+    <div class="who">
+      <span id="me"></span>
+      <button class="btn sm" id="out">Sign out</button>
+    </div>
+  </aside>
+
+  <!-- main content -->
+  <div class="main-wrap">
+    <div class="mobile-bar">
+      <button class="hamburger" id="hamburger" aria-label="Toggle navigation"><span></span><span></span><span></span></button>
+      <div class="brand"><span>MD</span> AUTO ANALYZER<small>Admin</small></div>
+      <span class="sp"></span>
+      <button class="btn sm" id="mOut">Sign out</button>
+    </div>
+
+    <main>
+      <!-- ============ SIGNALS ============ -->
+      <section id="t-signals">
+        <form id="sf" class="card"><h2 id="sfTitle">Publish a signal</h2><div class="grid">
+          <label>Pair<input name="pair" list="pairs" placeholder="XAU/USD" required></label>
+          <label>Direction<select name="direction"><option>BUY</option><option>SELL</option></select></label>
+          <label>Timeframe<select name="timeframe"><option>1m</option><option>5m</option><option>15m</option><option selected>1H</option><option>4H</option><option>1D</option><option>1W</option></select></label>
+          <label>Status<select name="status"></select></label>
+          <label>Entry<input name="entry" inputmode="decimal" required></label><label>Stop loss<input name="stopLoss" inputmode="decimal" required></label>
+          <label>TP1<input name="tp1" inputmode="decimal" required></label><label>TP2 (optional)<input name="tp2" inputmode="decimal"></label>
+          <label class="w">Note<textarea name="note" placeholder="Reason, risk advice, what to watch"></textarea></label></div>
+          <div class="bar" style="margin:10px 0 0"><button class="btn primary" id="sfGo">Publish signal</button><button type="button" class="btn" id="sfCancel" hidden>Cancel edit</button><span class="muted small" id="sfErr"></span></div>
+          <datalist id="pairs"></datalist></form>
+        <div class="bar"><h2 style="margin:0">All signals</h2><span class="muted small" id="sigCount"></span></div>
+        <div id="sigList"></div>
+      </section>
+
+      <!-- ============ VIP MEMBERS ============ -->
+      <section id="t-vip" hidden>
+        <div class="bar"><div class="seg" id="vipSeg"><button data-f="all" aria-pressed="true">All VIP</button><button data-f="active" aria-pressed="false">Active</button><button data-f="expired" aria-pressed="false">Expired</button></div><span class="sp"></span><button class="btn blue" id="vipAdd">Add VIP</button></div>
+        <div class="card tw" style="padding:0"><table><thead><tr><th>Member</th><th>Status</th><th>Started</th><th>Expires</th><th>Actions</th></tr></thead><tbody id="vipBody"></tbody></table></div>
+        <p class="muted small">Expired VIPs are switched to <b>isVip: false</b> / <b>vipStatus: "expired"</b> automatically (on load and every 30 seconds while this page is open). Their details and VIP history stay in this list.</p>
+      </section>
+
+      <!-- ============ MEMBERS ============ -->
+      <section id="t-members" hidden>
+        <div class="bar"><input id="mQ" type="search" placeholder="Search name, email or UID" aria-label="Search members"><div class="seg" id="mSeg"><button data-f="all" aria-pressed="true">All</button><button data-f="online" aria-pressed="false">Online</button><button data-f="vip" aria-pressed="false">VIP</button><button data-f="std" aria-pressed="false">Standard</button></div><span class="sp"></span><button class="btn sm" id="resetAll">Reset credits for all standard members</button><span class="muted small" id="mCount"></span></div>
+        <div class="card tw" style="padding:0"><table><thead><tr><th>Name</th><th>Email / UID</th><th>Provider</th><th>VIP</th><th>Credits</th><th>Last login</th><th>Presence</th><th></th></tr></thead><tbody id="mBody"></tbody></table></div>
+      </section>
+
+      <!-- ============ NOTIFICATIONS ============ -->
+      <section id="t-notifs" hidden>
+        <form id="nf" class="card"><h2>Send an update</h2><div class="grid">
+          <label class="w">Title<input name="title" maxlength="120" required></label><label class="w">Message<textarea name="message" maxlength="600" required></textarea></label></div>
+          <h3 style="margin:12px 0 8px">Audience</h3>
+          <div class="radios"><label><input type="radio" name="mode" value="all" checked>All logged-in members<div class="muted small" style="font-weight:400">targetMode "all" · shown to every member who is logged in</div></label>
+          <label><input type="radio" name="mode" value="selected_vip">Selected logged-in VIP members<div class="muted small" style="font-weight:400">targetMode "selected_vip" · only the VIPs you tick below</div></label></div>
+          <div id="vipPick" hidden style="margin-top:10px"><label class="chk" style="background:var(--tint);font-weight:700"><input type="checkbox" id="pickAll">Select all logged-in VIPs</label><div id="pickList"></div></div>
+          <div class="bar" style="margin:12px 0 0"><button class="btn primary" id="nfGo">Send notification</button><span class="muted small" id="nfErr"></span></div></form>
+        <h2>Sent history</h2><div id="nList"></div>
+      </section>
+
+      <!-- ============ PAYMENTS ============ -->
+      <section id="t-payments" hidden>
+        <div class="bar"><div class="seg" id="paySeg"><button data-f="pending" aria-pressed="true">Pending</button><button data-f="approved" aria-pressed="false">Approved</button><button data-f="rejected" aria-pressed="false">Rejected</button><button data-f="all" aria-pressed="false">All</button></div><span class="sp"></span><span class="muted small" id="payCount"></span></div>
+        <div id="payList"></div>
+        <p class="muted small">Approving a payment turns VIP on (or extends it) for that member automatically. Prices and payment details are set at the top of vip.html.</p>
+      </section>
+
+      <details class="card"><summary>Security rules (copy into Firebase Console → Firestore → Rules)</summary><pre id="rules"></pre></details>
+    </main>
+  </div>
+</div>
 
 <dialog id="vd"><form method="dialog" id="vf"><h2 id="vTitle">Add VIP</h2>
   <label>Member (pick a registered member, or type an email / UID)<input id="vWho" list="vUsers" autocomplete="off"></label><datalist id="vUsers"></datalist>
@@ -144,8 +206,6 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit,serverTimestamp,arrayUnion} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-/* ===== CONFIGURE ADMIN ACCESS =====
-   Add your admin email(s) and/or UID(s). Email matches also require a verified email (Google sign-in is verified). */
 const ADMIN_EMAILS = ["mdanalyzerhtto@gmail.com"];
 const ADMIN_UIDS   = ["3BamPOOJCoW6KKvgv97laF6t4mI2"];
 
@@ -156,6 +216,12 @@ const $ = id => document.getElementById(id), DAY = 864e5, STATUSES = ['Active','
 const PAIRS = 'XAU/USD XAG/USD BTC/USD EUR/USD GBP/USD USD/JPY USD/CHF AUDUSD USD/CAD NZD/USD EUR/JPY GBP/JPY EUR/GBP AUD/JPY'.split(' ');
 $('pairs').replaceChildren(...PAIRS.map(p => new Option(p)));
 $('sf').status.replaceChildren(...STATUSES.map(s => new Option(s)));
+
+/* ---------- sidebar toggle ---------- */
+const sidebar = $('sidebar'), backdrop = $('sbBackdrop');
+const closeSidebar = () => { sidebar.classList.remove('open'); backdrop.classList.remove('show'); };
+$('hamburger').onclick = () => { sidebar.classList.toggle('open'); backdrop.classList.toggle('show'); };
+backdrop.onclick = closeSidebar;
 
 /* ---------- helpers ---------- */
 const h = (t, c, ...k) => { const n = document.createElement(t); if(c) n.className = c; k.flat().forEach(x => x != null && n.append(x.nodeType ? x : document.createTextNode(x))); return n; };
@@ -180,10 +246,11 @@ const allowed = u => ADMIN_UIDS.includes(u.uid) || (u.emailVerified && ADMIN_EMA
 $('gForm').onsubmit = async e => { e.preventDefault(); $('gErr').textContent = '';
   try{ await signInWithEmailAndPassword(auth, e.target.email.value.trim(), e.target.pw.value); }catch(x){ $('gErr').textContent = 'Sign-in failed: ' + (x.code || x.message); } };
 $('gGoogle').onclick = async () => { try{ await signInWithPopup(auth, new GoogleAuthProvider()); }catch(x){ $('gErr').textContent = 'Sign-in failed: ' + (x.code || x.message); } };
-$('gOut').onclick = $('out').onclick = () => signOut(auth);
+$('gOut').onclick = $('out').onclick = $('mOut').onclick = () => signOut(auth);
 onAuthStateChanged(auth, u => {
   unsubs.forEach(f => f()); unsubs = []; clearInterval(expT); admin = null;
   $('app').hidden = true; $('gate').hidden = false; $('gOut').hidden = !u; $('gForm').hidden = !!u;
+  closeSidebar();
   if(!u){ $('gMsg').textContent = 'Sign in with an admin account to continue.'; return; }
   if(!allowed(u)){ $('gMsg').textContent = 'Access denied. This account is not on the admin list.';
     $('gErr').textContent = 'Signed in as ' + (u.email || '—') + (u.emailVerified ? '' : ' (email not verified)') + ' · UID ' + u.uid + '. Add it to ADMIN_EMAILS or ADMIN_UIDS in admin.html.'; return; }
@@ -193,7 +260,8 @@ onAuthStateChanged(auth, u => {
 /* ---------- tabs ---------- */
 $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  ['signals','vip','members','notifs','payments'].forEach(t => $('t-' + t).hidden = t !== b.dataset.t); };
+  ['signals','vip','members','notifs','payments'].forEach(t => $('t-' + t).hidden = t !== b.dataset.t);
+  if(window.innerWidth <= 860) closeSidebar(); };
 const seg = (id, set) => $(id).onclick = e => { const b = e.target.closest('[data-f]'); if(!b) return;
   $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); set(b.dataset.f); };
 
@@ -244,7 +312,7 @@ function rSig(){
 }
 
 /* ================= 2. VIP MEMBERS ================= */
-function expire(){   // auto-expiry: keeps every detail + history, only flips the VIP flags
+function expire(){
   if(!admin) return; const n = Date.now(); window._done = window._done || new Set();
   users.forEach(u => { const ex = ms(u.vipExpiresAt), k = u.id + ':' + ex;
     if(u.isVip === true && ex && ex <= n && !_done.has(k)){ _done.add(k);
@@ -331,7 +399,7 @@ function rNot(){
   }) : [h('div','empty','No notifications sent yet.')]));
 }
 
-/* ================= CREDITS (only the admin can reset these) ================= */
+/* ================= CREDITS ================= */
 async function resetCredits(list){
   const v = prompt('Credits to give (' + list.length + ' member' + (list.length === 1 ? '' : 's') + '). Usage count is reset to 0.', '1'); if(v === null) return;
   const n = Math.max(0, Math.floor(Number(v))); if(!Number.isFinite(n)) return toast('Enter a number.');
@@ -373,8 +441,6 @@ async function rejectPay(p){
 /* ---------- security rules reference ---------- */
 $('rules').textContent = `rules_version = '2';
 service cloud.firestore { match /databases/{db}/documents {
-  // 1. Replace the placeholders. Email matches need a verified email, so nobody can
-  //    register your admin email on the main site and gain access.
   function isAdmin(){ return request.auth != null && (
     request.auth.uid in ['3BamPOOJCoW6KKvgv97laF6t4mI2'] ||
     (request.auth.token.email_verified == true && request.auth.token.email in ['mdanalyzerhtto@gmail.com'])); }
@@ -385,11 +451,8 @@ service cloud.firestore { match /databases/{db}/documents {
     allow read: if isAdmin() || request.auth.uid == uid;
     allow create: if isAdmin() || (request.auth.uid == uid && request.resource.data.isVip != true && request.resource.data.credits <= 1);
     allow update: if isAdmin()
-      // members edit their own doc (login tracking, usage) but never their VIP fields,
-      // and credits may only go DOWN. Only the admin can reset/increase credits.
       || (request.auth.uid == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(vipKeys())
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['credits']) || request.resource.data.credits <= resource.data.credits))
-      // ...except the auto-expiry the site performs once vipExpiresAt has passed
       || (request.auth.uid == uid && resource.data.isVip == true
           && resource.data.vipExpiresAt <= request.time.toMillis()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVip','vipStatus'])
@@ -397,19 +460,15 @@ service cloud.firestore { match /databases/{db}/documents {
     allow delete: if isAdmin();
   }
   match /signals/{id} {
-    // Previews for everyone signed in. Stricter option: replace signedIn() with
-    // (isAdmin() || get(/databases/$(db)/documents/users/$(request.auth.uid)).data.isVip == true)
     allow read: if signedIn();
     allow create, update, delete: if isAdmin();
   }
   match /notifications/{id} {
     allow read: if signedIn();
     allow create, delete: if isAdmin();
-    // members may only mark a notification read (add their own uid to readBy)
     allow update: if isAdmin() || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']));
   }
   match /payments/{id} {
-    // members submit a pending payment and can read only their own; the admin approves/rejects
     allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending';
     allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     allow update, delete: if isAdmin();
