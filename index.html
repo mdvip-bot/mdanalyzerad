@@ -139,6 +139,7 @@ html{scrollbar-gutter:stable}html:has(dialog[open]){overflow:hidden}
     <nav role="tablist" id="tabs">
       <button role="tab" data-t="signals" aria-selected="true">📈 Signals</button>
       <button role="tab" data-t="leaders" aria-selected="false">🏆 Profit Leaderboard</button>
+      <button role="tab" data-t="balances" aria-selected="false">💰 Balances</button>
       <button role="tab" data-t="vip" aria-selected="false">⭐ VIP Members</button>
       <button role="tab" data-t="members" aria-selected="false">👥 Members</button>
       <button role="tab" data-t="notifs" aria-selected="false">🔔 Notifications</button>
@@ -186,6 +187,14 @@ html{scrollbar-gutter:stable}html:has(dialog[open]){overflow:hidden}
         <div class="card tw" style="padding:0"><table><thead><tr><th>Rank</th><th>Member</th><th>Net P&amp;L</th><th>Profit / loss days</th><th>Last check-in</th><th></th></tr></thead><tbody id="lbBody"></tbody></table></div>
         <details class="card" id="lbMissBox"><summary id="lbMissSum"></summary><p class="muted small" id="lbMiss" style="margin-top:8px"></p></details>
         <p class="muted small">Figures are typed in by members and are not verified against a broker account.</p>
+      </section>
+
+      <section id="t-balances" hidden>
+        <div class="bar"><h2 style="margin:0">Member balances</h2>
+          <div class="seg" id="bSeg"><button data-f="all" aria-pressed="true">All</button><button data-f="up" aria-pressed="false">In profit</button><button data-f="down" aria-pressed="false">In loss</button><button data-f="edited" aria-pressed="false">Edited</button><button data-f="none" aria-pressed="false">Not set</button></div>
+          <span class="sp"></span><input type="search" id="bQ" placeholder="Search member" aria-label="Search balances"></div>
+        <p class="muted small" id="bInfo" style="margin-bottom:8px"></p>
+        <div class="card tw" style="padding:0"><table><thead><tr><th>Member</th><th>Starting</th><th>Current balance</th><th>Change</th><th>Last check-in</th><th></th></tr></thead><tbody id="bBody"></tbody></table></div>
       </section>
 
       <!-- ============ VIP MEMBERS ============ -->
@@ -300,7 +309,7 @@ onAuthStateChanged(auth, u => {
 /* ---------- tabs ---------- */
 $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  ['signals','leaders','vip','members','notifs','payments'].forEach(t => $('t-' + t).hidden = t !== b.dataset.t);
+  ['signals','leaders','balances','vip','members','notifs','payments'].forEach(t => $('t-' + t).hidden = t !== b.dataset.t);
   if(window.innerWidth <= 860) closeSidebar(); };
 const seg = (id, set) => $(id).onclick = e => { const b = e.target.closest('[data-f]'); if(!b) return;
   $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); set(b.dataset.f); };
@@ -309,7 +318,7 @@ function start(){
   const L = (q, fn, err) => unsubs.push(onSnapshot(q, fn, e => toast('Listener error: ' + (e.code || e.message))));
   L(query(collection(db,'signals'), orderBy('createdAt','desc'), limit(200)), s => { signals = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rSig(); });
   L(collection(db,'users'), s => { users = s.docs.map(d => ({...d.data({serverTimestamps:'estimate'}), id:d.id}));
-    users.sort((a,b) => ms(b.lastLoginAt) - ms(a.lastLoginAt)); expire(); rVip(); rMem(); rPick(); rNot(); rLead(); });
+    users.sort((a,b) => ms(b.lastLoginAt) - ms(a.lastLoginAt)); expire(); rVip(); rMem(); rPick(); rNot(); rLead(); rBal(); });
   L(query(collection(db,'notifications'), orderBy('createdAt','desc'), limit(100)), s => { notifs = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rNot(); });
   L(query(collection(db,'payments'), orderBy('createdAt','desc'), limit(200)), s => { pays = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rPay(); });
   expT = setInterval(() => { expire(); rVip(); rMem(); rPick(); rLead(); }, 30000);
@@ -476,7 +485,7 @@ function rLead(){
     const view = h('button','btn sm','View P&L'); view.onclick = () => openPnl(r.u.id);
     return h('tr','', h('td','mono', medal(r.rank)), h('td','', h('b','', r.u.name || '—'), h('div','muted small', r.u.email || r.u.id)),
       h('td',tone(r.net), usd(r.net)), h('td','', r.l.filter(x => signed(x) > 0).length + ' / ' + r.l.filter(x => signed(x) < 0).length),
-      h('td','', (r.u.lastCheckin || {}).date || '—'), h('td','', view));
+      h('td','', (r.u.lastCheckin || {}).date || '—', r.l.some(x => x.edited) ? h('span','pill active','Edited') : ''), h('td','', view));
   }) : [h('tr','', h('td','empty', q ? 'No member matches.' : 'No check-ins for this period yet.'))]));
   if(!shown.length) $('lbBody').firstChild.firstChild.colSpan = 6;
   const miss = all.filter(r => !r.l.length);
@@ -492,24 +501,50 @@ function openPnl(id){
   $('pdTitle').textContent = u.name || u.email || u.id;
   $('pdSum').textContent = l.length + ' recorded day(s), last 90 check-ins at most. Chart shows the running total.';
   const stat = (k, v) => h('div','', h('span','',k), v);
-  $('pdStats').replaceChildren(stat('Yesterday', usd(total(l.filter(x => x.pnlDate === lkDay(Date.now() - DAY))))),
+  $('pdStats').replaceChildren(stat('Current balance', hasBal(u) ? cash(u.balance) : 'Not set'), stat('Starting balance', hasBal(u) ? cash(u.startBalance) : '—'), stat('Yesterday', usd(total(l.filter(x => x.pnlDate === lkDay(Date.now() - DAY))))),
     stat('7 days', usd(since(7))), stat('30 days', usd(since(30))), stat('All', usd(total(l))),
     stat('Win / loss days', days.filter(x => x.v > 0).length + ' / ' + days.filter(x => x.v < 0).length),
     stat('Best day', days.length ? usd(Math.max(...days.map(x => x.v))) : '—'));
   const pts = [0, ...days.map(x => x.run)], lo = Math.min(...pts), span = (Math.max(...pts) - lo) || 1;
   const y = v => 104 - (v - lo) / span * 98, X = i => i / ((pts.length - 1) || 1) * 400;
   $('pdChart').innerHTML = days.length ? '<svg viewBox="0 0 400 110" preserveAspectRatio="none" role="img" aria-label="Running total"><line vector-effect="non-scaling-stroke" x1="0" x2="400" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#cbd5e1" stroke-dasharray="4"/><polyline vector-effect="non-scaling-stroke" fill="none" stroke="#2563eb" stroke-width="2" points="' + pts.map((v,i) => X(i) + ',' + y(v)).join(' ') + '"/></svg>' : '';
-  $('pdBody').replaceChildren(...days.slice().reverse().map(x => h('tr','', h('td','mono', x.pnlDate), h('td',tone(x.v), usd(x.v)), h('td','mono', usd(x.run)), h('td','', fT(ms(x.at))))));
+  $('pdBody').replaceChildren(...days.slice().reverse().map(x => h('tr','', h('td','mono', x.pnlDate), h('td',tone(x.v), usd(x.v)), h('td','mono', usd(x.run)), h('td','', fT(ms(x.at)), x.edited ? h('div','muted small', editNote(x)) : ''))));
   pdCsvData = {name:u.id, days};
   $('pd').showModal();
   $('pd').scrollTop = 0; $('pdBody').closest('div').scrollTop = 0;   // always open at the top
 }
 $('pdCsv').onclick = () => {
   if(!pdCsvData) return;
-  const csv = ['date,pnl,running_total', ...pdCsvData.days.map(x => [x.pnlDate, x.v, x.run].join(','))].join('\n');
+  const csv = ['date,pnl,running_total,edited', ...pdCsvData.days.map(x => [x.pnlDate, x.v, x.run, x.edited ? 'yes' : ''].join(','))].join('\n');
   const a = h('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = 'pnl-' + pdCsvData.name + '.csv';
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
+
+/* ================= BALANCES ================= */
+let bF = 'all'; seg('bSeg', f => { bF = f; rBal(); }); $('bQ').oninput = () => rBal();
+const hasBal = u => Number.isFinite(u.startBalance);
+const cash = v => (v < 0 ? '-' : '') + '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+const edits = u => history(u).filter(x => x.edited);
+const editNote = x => x.edited ? 'Edited ' + fT(ms(x.editedAt)) + (x.original ? ' · was ' + usd(signed(x.original)) : '') : '';
+function rBal(){
+  const q = $('bQ').value.trim().toLowerCase();
+  const diff = u => Math.round((u.balance - u.startBalance) * 100) / 100;
+  const list = users.filter(u => [u.name, u.email, u.id].some(x => (x || '').toLowerCase().includes(q)) &&
+    (bF === 'all' || (bF === 'edited' ? edits(u).length : bF === 'none' ? !hasBal(u) : hasBal(u) && (bF === 'up' ? diff(u) > 0 : diff(u) < 0))))
+    .sort((a,b) => (hasBal(b) ? b.balance : -Infinity) > (hasBal(a) ? a.balance : -Infinity) ? 1 : -1);
+  const set = list.filter(hasBal);
+  $('bInfo').textContent = list.length + ' member(s) · total current balance ' + cash(set.reduce((t,u) => t + u.balance, 0));
+  $('bBody').replaceChildren(...(list.length ? list.map(u => {
+    const view = h('button','btn sm','View P&L'); view.onclick = () => openPnl(u.id);
+    const c = u.lastCheckin, ok = hasBal(u), n = edits(u).length;
+    return h('tr','', h('td','', h('b','',u.name || '—'), h('div','muted small',u.email || u.id)),
+      h('td','mono', ok ? cash(u.startBalance) : 'Not set'), h('td','mono', ok ? cash(u.balance) : '—'),
+      h('td', ok ? tone(diff(u)) : '', ok ? usd(diff(u)) : '—'),
+      h('td','', c ? c.date + ' · ' + usd(signed(c)) : '—', c && c.edited ? h('div','muted small', editNote(c)) : '', n ? h('span','pill active', 'Edited ' + n + '×') : ''),
+      h('td','', view));
+  }) : [h('tr','', h('td','empty','No members in this view.'))]));
+  if(!list.length) $('bBody').firstChild.firstChild.colSpan = 6;
+}
 
 /* ================= CREDITS ================= */
 async function resetCredits(list){
@@ -559,12 +594,23 @@ service cloud.firestore { match /databases/{db}/documents {
   function signedIn(){ return request.auth != null; }
   function vipKeys(){ return ['isVip','vipStatus','vipStart','vipExpiresAt','vipHistory']; }
 
+  function keys(){ return request.resource.data.diff(resource.data).affectedKeys(); }
+  // starting balance is written once; balance only moves together with a check-in
+  function balanceOk(){ return !('startBalance' in resource.data)
+    || (!keys().hasAny(['startBalance','balanceSetAt']) && (!keys().hasAny(['balance']) || keys().hasAny(['lastCheckin']))); }
+  // a day's check-in can be changed only once
+  function editOk(){ return !keys().hasAny(['lastCheckin']) || !('lastCheckin' in resource.data)
+    || request.resource.data.lastCheckin.date > resource.data.lastCheckin.date
+    || (request.resource.data.lastCheckin.date == resource.data.lastCheckin.date
+        && resource.data.lastCheckin.get('edited', false) == false
+        && request.resource.data.lastCheckin.get('edited', false) == true); }
+
   match /users/{uid} {
     allow read: if isAdmin() || request.auth.uid == uid;
     allow create: if isAdmin() || (request.auth.uid == uid && request.resource.data.isVip != true && request.resource.data.credits <= 1);
     allow update: if isAdmin()
       || (request.auth.uid == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(vipKeys())
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['credits']) || request.resource.data.credits <= resource.data.credits))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['credits']) || request.resource.data.credits <= resource.data.credits) && balanceOk() && editOk())
       || (request.auth.uid == uid && resource.data.isVip == true
           && resource.data.vipExpiresAt <= request.time.toMillis()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVip','vipStatus'])
