@@ -78,6 +78,12 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .gbox{width:min(400px,100%);background:#fff;border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 30px 80px #0f172a2e}
 .gbox .brand{margin-bottom:4px}.gbox form{display:grid;gap:10px;margin-top:14px}.err{color:var(--ink);font-weight:600;margin-top:8px}
 
+.podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}.podium:empty{display:none}
+.podium button{text-align:left;background:#fff;border-color:var(--line);border-radius:14px;padding:14px}
+.podium button.first{background:var(--blue);border-color:var(--blue);color:#fff}
+.podium b{display:block;font:700 20px var(--mono);margin-top:4px}
+.up{color:var(--blue2)}#pdChart svg{width:100%;height:110px;margin-bottom:8px}
+
 /* ---- RESPONSIVE: sidebar collapses to drawer ---- */
 @media (max-width:860px){
   .sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .25s ease;box-shadow:0 0 40px rgba(0,0,0,.15)}
@@ -119,6 +125,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     <div class="brand"><span>MD</span> AUTO ANALYZER<small>Admin</small></div>
     <nav role="tablist" id="tabs">
       <button role="tab" data-t="signals" aria-selected="true">📈 Signals</button>
+      <button role="tab" data-t="leaders" aria-selected="false">🏆 Profit Leaderboard</button>
       <button role="tab" data-t="vip" aria-selected="false">⭐ VIP Members</button>
       <button role="tab" data-t="members" aria-selected="false">👥 Members</button>
       <button role="tab" data-t="notifs" aria-selected="false">🔔 Notifications</button>
@@ -154,6 +161,18 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
           <datalist id="pairs"></datalist></form>
         <div class="bar"><h2 style="margin:0">All signals</h2><span class="muted small" id="sigCount"></span></div>
         <div id="sigList"></div>
+      </section>
+
+      <!-- ============ PROFIT LEADERBOARD ============ -->
+      <section id="t-leaders" hidden>
+        <div class="bar"><h2 style="margin:0">Profit leaderboard</h2>
+          <div class="seg" id="lbSeg"><button data-f="day" aria-pressed="true">Daily</button><button data-f="7" aria-pressed="false">7 days</button><button data-f="30" aria-pressed="false">30 days</button><button data-f="90" aria-pressed="false">90 days</button></div>
+          <input type="date" id="lbDate" aria-label="P&amp;L date"><span class="sp"></span><input type="search" id="lbQ" placeholder="Search member" aria-label="Search leaderboard"></div>
+        <p class="muted small" id="lbInfo" style="margin-bottom:8px"></p>
+        <div class="podium" id="lbTop"></div>
+        <div class="card tw" style="padding:0"><table><thead><tr><th>Rank</th><th>Member</th><th>Net P&amp;L</th><th>Profit / loss days</th><th>Last check-in</th><th></th></tr></thead><tbody id="lbBody"></tbody></table></div>
+        <details class="card" id="lbMissBox"><summary id="lbMissSum"></summary><p class="muted small" id="lbMiss" style="margin-top:8px"></p></details>
+        <p class="muted small">Figures are typed in by members and are not verified against a broker account.</p>
       </section>
 
       <!-- ============ VIP MEMBERS ============ -->
@@ -199,6 +218,10 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   <div class="seg" id="vDur"><button type="button" data-d="7">7 Days</button><button type="button" data-d="30">1 Month (30d)</button><button type="button" data-d="90">3 Months (90d)</button></div>
   <label style="margin-top:10px">Custom expiry (your local time)<input type="datetime-local" id="vUntil"></label>
   <div class="bar" style="margin:14px 0 0"><button class="btn blue" id="vSave">Save VIP</button><button class="btn" value="cancel">Cancel</button></div></form></dialog>
+<dialog id="pd"><h2 id="pdTitle"></h2><p class="muted small" id="pdSum"></p>
+  <div class="lv" id="pdStats"></div><div id="pdChart"></div>
+  <div style="max-height:38vh;overflow:auto"><table style="min-width:0"><thead><tr><th>P&amp;L date</th><th>P&amp;L</th><th>Running total</th><th>Submitted</th></tr></thead><tbody id="pdBody"></tbody></table></div>
+  <form method="dialog" class="bar" style="margin:12px 0 0"><button class="btn">Close</button><button type="button" class="btn blue" id="pdCsv">Download CSV</button></form></dialog>
 <div id="toast" hidden role="status"></div>
 
 <script type="module">
@@ -261,7 +284,7 @@ onAuthStateChanged(auth, u => {
 /* ---------- tabs ---------- */
 $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  ['signals','vip','members','notifs','payments'].forEach(t => $('t-' + t).hidden = t !== b.dataset.t);
+  ['signals','leaders','vip','members','notifs','payments'].forEach(t => $('t-' + t).hidden = t !== b.dataset.t);
   if(window.innerWidth <= 860) closeSidebar(); };
 const seg = (id, set) => $(id).onclick = e => { const b = e.target.closest('[data-f]'); if(!b) return;
   $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); set(b.dataset.f); };
@@ -270,10 +293,10 @@ function start(){
   const L = (q, fn, err) => unsubs.push(onSnapshot(q, fn, e => toast('Listener error: ' + (e.code || e.message))));
   L(query(collection(db,'signals'), orderBy('createdAt','desc'), limit(200)), s => { signals = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rSig(); });
   L(collection(db,'users'), s => { users = s.docs.map(d => ({...d.data({serverTimestamps:'estimate'}), id:d.id}));
-    users.sort((a,b) => ms(b.lastLoginAt) - ms(a.lastLoginAt)); expire(); rVip(); rMem(); rPick(); rNot(); });
+    users.sort((a,b) => ms(b.lastLoginAt) - ms(a.lastLoginAt)); expire(); rVip(); rMem(); rPick(); rNot(); rLead(); });
   L(query(collection(db,'notifications'), orderBy('createdAt','desc'), limit(100)), s => { notifs = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rNot(); });
   L(query(collection(db,'payments'), orderBy('createdAt','desc'), limit(200)), s => { pays = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rPay(); });
-  expT = setInterval(() => { expire(); rVip(); rMem(); rPick(); }, 30000);
+  expT = setInterval(() => { expire(); rVip(); rMem(); rPick(); rLead(); }, 30000);
 }
 
 /* ================= 1. SIGNALS ================= */
@@ -404,6 +427,72 @@ function rNot(){
       h('p','',n.message), h('div','muted small', fT(ms(n.createdAt)) + ' · To: ' + to + ' · Read by ' + (n.readBy || []).length));
   }) : [h('div','empty','No notifications sent yet.')]));
 }
+
+/* ================= PROFIT LEADERBOARD ================= */
+/* Days are Sri Lanka dates, the same as the member app */
+const lkDay = t => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Colombo', year:'numeric', month:'2-digit', day:'2-digit'}).format(t);
+const signed = x => x.result === 'Loss' ? -Number(x.amount || 0) : Number(x.amount || 0);
+const usd = v => (v > 0 ? '+' : v < 0 ? '-' : '') + '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+const total = list => Math.round(list.reduce((t, x) => t + signed(x), 0) * 100) / 100;
+const history = u => (u.checkins || (u.lastCheckin ? [u.lastCheckin] : [])).filter(x => x && x.pnlDate);
+let lbF = 'day', lbAuto = true; seg('lbSeg', f => { lbF = f; rLead(); });
+$('lbDate').onchange = () => { lbAuto = !$('lbDate').value; rLead(); };
+$('lbQ').oninput = () => rLead();
+const tone = v => 'mono' + (v > 0 ? ' up' : '');
+function rLead(){
+  const yday = lkDay(Date.now() - DAY);
+  if(lbAuto) $('lbDate').value = yday;               // follows "yesterday" until a date is picked
+  $('lbDate').hidden = lbF !== 'day';
+  const to = lbF === 'day' ? $('lbDate').value : yday;
+  const from = lbF === 'day' ? to : lkDay(Date.now() - lbF*DAY);
+  const all = users.map(u => ({u, l:history(u).filter(x => x.pnlDate >= from && x.pnlDate <= to)})).map(r => ({...r, net:total(r.l)}));
+  const rows = all.filter(r => r.l.length).sort((a,b) => b.net - a.net);
+  let rank = 0, prev = null;                          // ranks are set before searching; equal totals share a rank
+  rows.forEach((r, i) => { if(r.net !== prev){ rank = i + 1; prev = r.net; } r.rank = r.net > 0 ? rank : 0; });
+  const name = r => r.u.name || r.u.email || r.u.id, medal = n => ['🥇','🥈','🥉'][n-1] || String(n || '—');
+  $('lbInfo').textContent = (from === to ? to : from + ' to ' + to) + ' · ' + rows.length + ' member(s) reported';
+  $('lbTop').replaceChildren(...rows.filter(r => r.rank && r.rank <= 3).slice(0,3).map(r => {
+    const c = h('button', r.rank === 1 ? 'first' : '', h('span','',medal(r.rank) + ' ' + name(r)), h('b','',usd(r.net)));
+    c.onclick = () => openPnl(r.u.id); return c; }));
+  const q = $('lbQ').value.trim().toLowerCase();
+  const shown = rows.filter(r => [r.u.name, r.u.email, r.u.id].some(x => (x || '').toLowerCase().includes(q)));
+  $('lbBody').replaceChildren(...(shown.length ? shown.map(r => {
+    const view = h('button','btn sm','View P&L'); view.onclick = () => openPnl(r.u.id);
+    return h('tr','', h('td','mono', medal(r.rank)), h('td','', h('b','', r.u.name || '—'), h('div','muted small', r.u.email || r.u.id)),
+      h('td',tone(r.net), usd(r.net)), h('td','', r.l.filter(x => signed(x) > 0).length + ' / ' + r.l.filter(x => signed(x) < 0).length),
+      h('td','', (r.u.lastCheckin || {}).date || '—'), h('td','', view));
+  }) : [h('tr','', h('td','empty', q ? 'No member matches.' : 'No check-ins for this period yet.'))]));
+  if(!shown.length) $('lbBody').firstChild.firstChild.colSpan = 6;
+  const miss = all.filter(r => !r.l.length);
+  $('lbMissSum').textContent = 'Not reported for this period (' + miss.length + ')';
+  $('lbMiss').textContent = miss.map(name).join(', ') || 'Everyone has reported.';
+}
+let pdCsvData = null;
+function openPnl(id){
+  const u = users.find(x => x.id === id); if(!u) return;
+  const l = history(u).slice().sort((a,b) => a.pnlDate.localeCompare(b.pnlDate));   // oldest first
+  let run = 0; const days = l.map(x => ({...x, v:signed(x), run:(run = Math.round((run + signed(x)) * 100) / 100)}));
+  const since = n => total(l.filter(x => x.pnlDate >= lkDay(Date.now() - n*DAY)));
+  $('pdTitle').textContent = u.name || u.email || u.id;
+  $('pdSum').textContent = l.length + ' recorded day(s), last 90 check-ins at most. Chart shows the running total.';
+  const stat = (k, v) => h('div','', h('span','',k), v);
+  $('pdStats').replaceChildren(stat('Yesterday', usd(total(l.filter(x => x.pnlDate === lkDay(Date.now() - DAY))))),
+    stat('7 days', usd(since(7))), stat('30 days', usd(since(30))), stat('All', usd(total(l))),
+    stat('Win / loss days', days.filter(x => x.v > 0).length + ' / ' + days.filter(x => x.v < 0).length),
+    stat('Best day', days.length ? usd(Math.max(...days.map(x => x.v))) : '—'));
+  const pts = [0, ...days.map(x => x.run)], lo = Math.min(...pts), span = (Math.max(...pts) - lo) || 1;
+  const y = v => 104 - (v - lo) / span * 98, X = i => i / ((pts.length - 1) || 1) * 400;
+  $('pdChart').innerHTML = days.length ? '<svg viewBox="0 0 400 110" preserveAspectRatio="none" role="img" aria-label="Running total"><line x1="0" x2="400" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#cbd5e1" stroke-dasharray="4"/><polyline fill="none" stroke="#2563eb" stroke-width="2" points="' + pts.map((v,i) => X(i) + ',' + y(v)).join(' ') + '"/></svg>' : '';
+  $('pdBody').replaceChildren(...days.slice().reverse().map(x => h('tr','', h('td','mono', x.pnlDate), h('td',tone(x.v), usd(x.v)), h('td','mono', usd(x.run)), h('td','', fT(ms(x.at))))));
+  pdCsvData = {name:u.id, days};
+  $('pd').showModal();
+}
+$('pdCsv').onclick = () => {
+  if(!pdCsvData) return;
+  const csv = ['date,pnl,running_total', ...pdCsvData.days.map(x => [x.pnlDate, x.v, x.run].join(','))].join('\n');
+  const a = h('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = 'pnl-' + pdCsvData.name + '.csv';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
 
 /* ================= CREDITS ================= */
 async function resetCredits(list){
