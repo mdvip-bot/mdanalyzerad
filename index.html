@@ -167,6 +167,9 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
 @media (orientation:landscape) and (max-height:500px){
   #pdChart{height:160px}
 }
+  #vipBody tr.end1{background:#fee2e2;box-shadow:inset 4px 0 0 #dc2626}
+  #vipBody tr.end2{background:#fef3c7;box-shadow:inset 4px 0 0 #d97706}
+  #vipSeg{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -195,6 +198,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
       <button role="tab" data-t="leaders" aria-selected="false">🏆 Profit Leaderboard</button>
       <button role="tab" data-t="balances" aria-selected="false">💰 Balances</button>
       <button role="tab" data-t="vip" aria-selected="false">⭐ VIP Members</button>
+      <button role="tab" data-t="packages" aria-selected="false">📦 VIP Packages</button>
       <button role="tab" data-t="members" aria-selected="false">👥 Members</button>
       <button role="tab" data-t="notifs" aria-selected="false">🔔 Notifications</button>
       <button role="tab" data-t="payments" aria-selected="false">💳 Payments <span class="pill warn" id="payBadge" hidden>0</span></button>
@@ -278,7 +282,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
 
       <!-- ============ VIP MEMBERS ============ -->
       <section id="t-vip" hidden>
-        <div class="bar"><div class="seg" id="vipSeg"><button data-f="all" aria-pressed="true">All VIP</button><button data-f="active" aria-pressed="false">Active</button><button data-f="expired" aria-pressed="false">Expired</button></div><span class="sp"></span><button class="btn blue" id="vipAdd">Add VIP</button></div>
+        <div class="bar"><div class="seg" id="vipSeg"><button data-f="all" aria-pressed="true">All VIP</button><button data-f="active" aria-pressed="false">Active</button><button data-f="expired" aria-pressed="false">Expired</button><button data-f="d1" aria-pressed="false" style="color:#dc2626">🔴 Ends in 24h</button><button data-f="d2" aria-pressed="false" style="color:#b45309">🟠 Ends in 2 days</button></div><span class="sp"></span><button class="btn blue" id="vipAdd">Add VIP</button></div>
         <div class="card tw" style="padding:0"><table><thead><tr><th>Member</th><th>Status</th><th>Started</th><th>Expires</th><th>Actions</th></tr></thead><tbody id="vipBody"></tbody></table></div>
         <p class="muted small">Expired VIPs are switched to <b>isVip: false</b> / <b>vipStatus: "expired"</b> automatically (on load and every 30 seconds while this page is open). Their details and VIP history stay in this list.</p>
       </section>
@@ -301,9 +305,14 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
         <h2>Sent history</h2><div id="nList"></div>
       </section>
 
+      <section id="t-packages" hidden>
+        <h2>Packages and offers</h2><div id="pkList"></div><button class="btn" id="pkAdd" type="button">Add package</button>
+        <h2 style="margin-top:20px">Coupon codes</h2><label style="display:block;margin-bottom:10px"><input type="checkbox" id="cpShow"> Show the coupon code box on the VIP page</label><div id="cpList"></div>
+      </section>
+
       <!-- ============ PAYMENTS ============ -->
       <section id="t-payments" hidden>
-        <div class="bar"><div class="seg" id="paySeg"><button data-f="pending" aria-pressed="true">Pending</button><button data-f="approved" aria-pressed="false">Approved</button><button data-f="rejected" aria-pressed="false">Rejected</button><button data-f="all" aria-pressed="false">All</button></div><span class="sp"></span><span class="muted small" id="payCount"></span></div>
+        <div class="bar"><input id="payQ" type="search" placeholder="Search Order ID" aria-label="Search by Order ID"><div class="seg" id="paySeg"><button data-f="pending" aria-pressed="true">Pending</button><button data-f="approved" aria-pressed="false">Approved</button><button data-f="rejected" aria-pressed="false">Rejected</button><button data-f="all" aria-pressed="false">All</button></div><span class="sp"></span><span class="muted small" id="payCount"></span></div>
         <div id="payList"></div>
         <p class="muted small">Approving a payment turns VIP on (or extends it) for that member automatically. Prices and payment details are set at the top of vip.html.</p>
       </section>
@@ -319,7 +328,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
 <dialog id="vd"><form method="dialog" id="vf"><h2 id="vTitle">Add VIP</h2>
   <label>Member (pick a registered member, or type an email / UID)<input id="vWho" list="vUsers" autocomplete="off"></label><datalist id="vUsers"></datalist>
   <p class="muted small" style="margin:12px 0 6px" id="vBase">Expiry date</p>
-  <div class="seg" id="vDur"><button type="button" data-d="7">7 Days</button><button type="button" data-d="30">1 Month (30d)</button><button type="button" data-d="90">3 Months (90d)</button></div>
+  <div class="seg" id="vDur"><button type="button" data-d="14">14 Days</button><button type="button" data-d="30">1 Month (30d)</button><button type="button" data-d="180">6 Months (180d)</button></div>
   <label style="margin-top:10px">Custom expiry (your local time)<input type="datetime-local" id="vUntil"></label>
   <div class="bar" style="margin:14px 0 0"><button class="btn blue" id="vSave">Save VIP</button><button class="btn" value="cancel">Cancel</button></div></form></dialog>
 <dialog id="pd"><h2 id="pdTitle"></h2><p class="muted small" id="pdSum"></p>
@@ -331,7 +340,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit,serverTimestamp,arrayUnion,increment} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit,serverTimestamp,arrayUnion,increment,deleteField} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const ADMIN_EMAILS = ["mdanalyzerhtto@gmail.com"];
 const ADMIN_UIDS   = ["3BamPOOJCoW6KKvgv97laF6t4mI2"];
@@ -397,7 +406,7 @@ onAuthStateChanged(auth, u => {
 });
 
 /* ---------- tabs ---------- */
-const TABS = ['overview','signals','levels','leaders','balances','vip','members','notifs','payments'];
+const TABS = ['overview','signals','levels','leaders','balances','vip','packages','members','notifs','payments'];
 function showTab(t){
   document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.t === t));
   TABS.forEach(n => $('t-' + n).hidden = n !== t);
@@ -411,11 +420,18 @@ const seg = (id, set) => $(id).onclick = e => { const b = e.target.closest('[dat
 function start(){
   const L = (q, fn) => unsubs.push(onSnapshot(q, fn, e => toast('Listener error: ' + (e.code || e.message))));
   L(query(collection(db,'signals'), orderBy('createdAt','desc'), limit(200)), s => { signals = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rSig(); rOv(); });
+  L(collection(db,'packages'), s => {
+    const list = s.docs.filter(d => d.id !== '_settings');
+    $('cpShow').checked = !!s.docs.find(d => d.id === '_settings')?.data().showCoupon;
+    if(!list.length && !s.metadata.fromCache) Object.entries(PLANS).forEach(([id,[days,price]]) => setDoc(doc(db,'packages',id), {name:{'14d':'14 Days (2 Weeks)','30d':'1 Month (30d)','180d':'6 Months (180d)',life:'Lifetime VIP'}[id], days, price, active:true, used:0}).catch(fail));
+    packs = list.map(d => ({...d.data(), id:d.id})).sort((a,b) => a.price - b.price); rPk(); });
+  L(collection(db,'coupons'), s => { coupons = s.docs.map(d => ({...d.data(), id:d.id})); rCp(); });
   L(collection(db,'users'), s => { users = s.docs.map(d => ({...d.data({serverTimestamps:'estimate'}), id:d.id}));
     users.sort((a,b) => ms(b.lastLoginAt) - ms(a.lastLoginAt)); expire(); rVip(); rMem(); rPick(); rNot(); rLead(); rBal(); rOv(); });
   L(query(collection(db,'notifications'), orderBy('createdAt','desc'), limit(100)), s => { notifs = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rNot(); });
   L(query(collection(db,'payments'), orderBy('createdAt','desc'), limit(1000)), s => { pays = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rPay(); rOv(); });
-  klDirty = false; L(collection(db,'keyLevels'), s => { klDocs = Object.fromEntries(s.docs.map(d => [d.id, d.data({serverTimestamps:'estimate'})])); if(!klDirty) klLoad(); });
+  klDirty = false; L(collection(db,'keyLevels'), s => { klDocs = Object.fromEntries(s.docs.map(d => [d.id, d.data({serverTimestamps:'estimate'})])); klExpire(); if(!klDirty) klLoad(); });
+  const klT = setInterval(klExpire, 60000); unsubs.push(() => clearInterval(klT));
   expT = setInterval(() => { expire(); rVip(); rMem(); rPick(); rLead(); rOv(); }, 30000);
 }
 
@@ -438,6 +454,13 @@ function klLoad(){
   klDirty = false;
 }
 $('klPair').onchange = klLoad;
+function klExpire(){   // delete levels that were not published today (Sri Lanka time)
+  const day = t => new Date(t + 19800000).toISOString().slice(0,10);
+  for(const [id, d] of Object.entries(klDocs)){
+    const t = ms(d.updatedAt);
+    if(t && day(t) !== day(Date.now())){ delete klDocs[id]; deleteDoc(doc(db,'keyLevels',id)).catch(fail); if(id === $('klPair').value) klLoad(); }
+  }
+}
 $('klRows').oninput = () => klDirty = true;
 $('klBuy').onclick = () => { klRow({type:'buy'}); klDirty = true; };
 $('klSell').onclick = () => { klRow({type:'sell'}); klDirty = true; };
@@ -584,25 +607,61 @@ function rSig(){
 }
 
 /* ================= 2. VIP MEMBERS ================= */
+// 'd1' = VIP ends within 24 hours, 'd2' = ends in 24 to 48 hours
+const ending = u => { const left = ms(u.vipExpiresAt) - Date.now();
+  if(vipState(u) !== 'active' || !ms(u.vipExpiresAt) || left <= 0) return '';
+  return left <= DAY ? 'd1' : left <= 2*DAY ? 'd2' : ''; };
+const reminding = new Set(), skipped = new Set();
+function vipRemind(){   // asks the admin before anything is sent
+  if(!admin) return;
+  const due = users.map(u => { const stage = ending(u), ex = ms(u.vipExpiresAt);
+      return stage && {u, stage, ex, key:ex + ':' + stage, id:'vipend-' + u.id + '-' + ex + '-' + stage}; })
+    .filter(x => x && x.u.vipReminded !== x.key && !reminding.has(x.id) && !skipped.has(x.id));
+  let box = $('vipAsk');
+  if(!due.length){ box?.remove(); return; }
+  if(!box){ box = h('div','card'); box.id = 'vipAsk'; box.style.cssText = 'position:fixed;right:12px;left:12px;bottom:12px;max-width:440px;margin-left:auto;max-height:60vh;overflow:auto;z-index:60;box-shadow:0 16px 50px #0f172a40'; $('app').append(box); }
+  const yes = h('button','btn primary','Yes, send'), no = h('button','btn','Not now');
+  yes.onclick = () => sendReminders(due);
+  no.onclick = () => { due.forEach(x => skipped.add(x.id)); box.remove(); };
+  box.replaceChildren(h('b','', due.length + ' VIP membership(s) ending soon. Send the automatic message?'),
+    ...due.map(x => h('div','small', (x.stage === 'd1' ? '🔴 ' : '🟠 ') + (x.u.name || x.u.email || x.u.id) + ' · ends ' + fT(x.ex))),
+    h('div','top', yes, no));
+}
+async function sendReminders(due){
+  due.forEach(x => reminding.add(x.id)); $('vipAsk')?.remove();
+  let sent = 0;
+  for(const {u, stage, ex, key, id} of due){
+    const when = stage === 'd1' ? 'in less than 24 hours' : 'in 2 days';
+    try{
+      await setDoc(doc(db,'notifications',id), {title:'Your VIP ends ' + when, message:'Your VIP membership ends ' + when + ' (' + fT(ex) + '). Renew now to keep your VIP access.',
+        targetMode:'selected_vip', targetUids:[u.id], createdAt:serverTimestamp(), createdBy:admin.email || admin.uid, readBy:[]});
+      await updateDoc(doc(db,'users',u.id), {vipReminded:key});
+      sent++;
+    }catch(e){ reminding.delete(id); fail(e); }
+  }
+  if(sent) toast(sent + ' VIP message(s) sent.');
+}
 function expire(){
   if(!admin) return; const n = Date.now(); window._done = window._done || new Set();
   users.forEach(u => { const ex = ms(u.vipExpiresAt), k = u.id + ':' + ex;
     if(u.isVip === true && ex && ex <= n && !_done.has(k)){ _done.add(k);
       updateDoc(doc(db,'users',u.id), {isVip:false, vipStatus:'expired', vipHistory:arrayUnion({action:'expired', at:n, expiresAt:ex, by:'auto'})}).catch(e => { _done.delete(k); console.warn(e); }); } });
+  vipRemind();
 }
 let vipF = 'all'; seg('vipSeg', f => { vipF = f; rVip(); });
 function rVip(){
-  const list = users.filter(u => { const s = vipState(u); return s !== 'none' && (vipF === 'all' || (vipF === 'active' ? s === 'active' : s !== 'active')); });
+  const list = users.filter(u => { const s = vipState(u); return s !== 'none' && (vipF === 'all' || (vipF === 'd1' || vipF === 'd2' ? ending(u) === vipF : vipF === 'active' ? s === 'active' : s !== 'active')); });
   $('vipBody').replaceChildren(...(list.length ? list.map(u => {
     const s = vipState(u), ex = ms(u.vipExpiresAt), left = Math.ceil((ex - Date.now())/DAY);
     const acts = h('div','top');
     const b = (t, c, fn) => { const x = h('button','btn sm ' + c, t); x.onclick = fn; acts.append(x); };
-    if(s === 'active'){ b('Extend','',() => openVip('extend', u.id)); b('Revoke VIP','danger',() => confirm('Revoke VIP for ' + (u.email || u.id) + '?') && updateDoc(doc(db,'users',u.id), {isVip:false, vipStatus:'revoked', vipHistory:arrayUnion({action:'revoked', at:Date.now(), by:admin.email || admin.uid})}).then(() => toast('VIP revoked.'), fail)); }
+    if(s === 'active'){ if(ex) b('Extend','',() => openVip('extend', u.id)); b('Revoke VIP','danger',() => confirm('Revoke VIP for ' + (u.email || u.id) + '?') && updateDoc(doc(db,'users',u.id), {isVip:false, vipStatus:'revoked', vipHistory:arrayUnion({action:'revoked', at:Date.now(), by:admin.email || admin.uid})}).then(() => toast('VIP revoked.'), fail)); }
     else b('Reactivate VIP','blue',() => openVip('react', u.id));
     const hist = (u.vipHistory || []).slice().reverse();
     const det = hist.length ? h('details','', h('summary','', 'History (' + hist.length + ')'), ...hist.map(x => h('div','muted small', fT(x.at) + ' · ' + x.action + (x.expiresAt ? ' · until ' + fD(x.expiresAt) : '') + (x.by ? ' · ' + x.by : '')))) : '';
-    return h('tr','', h('td','', h('b','',u.name || '—'), h('div','muted small',u.email || ''), det), h('td','', pill(s, VLBL[s])), h('td','',fD(ms(u.vipStart))),
-      h('td','', fT(ex), s === 'active' && ex ? h('div','muted small', left + ' day(s) left') : ''), h('td','',acts));
+    const stage = ending(u);
+    return h('tr', stage === 'd1' ? 'end1' : stage === 'd2' ? 'end2' : '', h('td','', h('b','',u.name || '—'), h('div','muted small',u.email || ''), det), h('td','', pill(s, VLBL[s])), h('td','',fD(ms(u.vipStart))),
+      h('td','', fT(ex), s === 'active' ? h('div','muted small', ex ? left + ' day(s) left' : 'Lifetime') : ''), h('td','',acts));
   }) : [h('tr','', h('td','empty'))]));
   if(!list.length) $('vipBody').firstChild.firstChild.colSpan = 5, $('vipBody').firstChild.firstChild.textContent = 'No VIP members in this view.';
   lab($('vipBody'));
@@ -627,6 +686,11 @@ $('vSave').onclick = async e => { e.preventDefault(); const q = $('vWho').value.
 
 /* ================= 3. MEMBERS ================= */
 let mF = 'all'; seg('mSeg', f => { mF = f; rMem(); }); $('mQ').oninput = () => rMem();
+function sharingBtn(u){
+  const b = h('button','btn sm danger','⚠ Sharing alerts: ' + (u.sharing_alerts || 0) + ' · Clear');
+  b.onclick = () => updateDoc(doc(db,'users',u.id), {suspicious_activity:false}).catch(e => toast(e.message));
+  return b;
+}
 function rMem(){
   $('vUsers').replaceChildren(...users.filter(u => u.email).map(u => new Option(u.name || '', u.email)));
   const q = $('mQ').value.trim().toLowerCase();
@@ -635,9 +699,10 @@ function rMem(){
   $('mCount').textContent = list.length + ' of ' + users.length + ' members';
   $('mBody').replaceChildren(...(list.length ? list.map(u => {
     const s = vipState(u), on = online(u), mk = h('button','btn sm blue', s === 'active' ? 'Extend' : s === 'none' ? 'Make VIP' : 'Reactivate');
+    if(s === 'active' && !ms(u.vipExpiresAt)) mk.hidden = true;
     mk.onclick = () => openVip(s === 'active' ? 'extend' : s === 'none' ? 'add' : 'react', u.id);
     const rs = h('button','btn sm','Reset credits'); rs.onclick = () => resetCredits([u]);
-    return h('tr','', h('td','',h('b','',u.name || '—')), h('td','', u.email || '—', h('div','u',u.id)), h('td','',u.provider || '—'),
+    return h('tr','', h('td','',h('b','',u.name || '—')), h('td','', u.email || '—', h('div','u',u.id), ...(u.suspicious_activity ? [sharingBtn(u)] : [])), h('td','',u.provider || '—'),
       h('td','', pill(s === 'revoked' ? 'none' : s, s === 'revoked' ? 'Standard' : VLBL[s])), h('td','mono', (s === 'active' ? 'Unlimited' : (Number.isFinite(u.credits) ? u.credits : '—') + ' left') + ' · ' + (u.used || 0) + ' used'),
       h('td','',fT(ms(u.lastLoginAt))), h('td','', on ? pill('on','Online') : pill('off', 'Seen ' + (ms(u.lastSeenAt) ? fT(ms(u.lastSeenAt)) : '—'))), h('td','', h('div','top', mk, rs)));
   }) : [h('tr','', h('td','empty','No members match.'))]));
@@ -654,7 +719,7 @@ function rPick(){
   $('pickAll').checked = !!list.length && list.every(u => sel.has(u.id)); $('pickAll').disabled = !list.length;
   $('pickList').replaceChildren(...(list.length ? list.map(u => { const c = h('input'); c.type = 'checkbox'; c.checked = sel.has(u.id);
     c.onchange = () => { c.checked ? sel.add(u.id) : sel.delete(u.id); $('pickAll').checked = list.every(x => sel.has(x.id)); };
-    return h('label','chk', c, h('span','', h('b','',u.name || u.email || u.id), h('span','muted small',' ' + (u.email || ''), ' · VIP until ' + fD(ms(u.vipExpiresAt)))), h('span','sp'), pill('on','Online')); })
+    return h('label','chk', c, h('span','', h('b','',u.name || u.email || u.id), h('span','muted small',' ' + (u.email || ''), ' · VIP ' + (ms(u.vipExpiresAt) ? 'until ' + fD(ms(u.vipExpiresAt)) : 'Lifetime'))), h('span','sp'), pill('on','Online')); })
     : [h('div','empty','No active VIP members are logged in right now. Only members who are online and VIP can be selected.')]));
 }
 $('pickAll').onchange = e => { const list = pickable(); list.forEach(u => e.target.checked ? sel.add(u.id) : sel.delete(u.id)); rPick(); };
@@ -666,9 +731,9 @@ nf.onsubmit = async e => { e.preventDefault(); const f = nf.elements, title = f.
 function rNot(){
   $('nList').replaceChildren(...(notifs.length ? notifs.map(n => {
     const names = (n.targetUids || []).map(id => { const u = users.find(x => x.id === id); return u ? (u.name || u.email || id) : id; });
-    const to = n.targetMode === 'all' ? 'All logged-in members' : names.length + ' selected VIP' + (names.length === 1 ? '' : 's') + ': ' + names.slice(0,3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) + ' more' : '');
+    const to = n.targetMode === 'all' ? 'All logged-in members' : n.targetMode === 'selected_user' ? 'Member: ' + (names.join(', ') || '—') : names.length + ' selected VIP' + (names.length === 1 ? '' : 's') + ': ' + names.slice(0,3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) + ' more' : '');
     const del = h('button','btn sm danger','Delete'); del.onclick = () => confirm('Delete this notification for every member?') && deleteDoc(doc(db,'notifications',n.id)).then(() => toast('Notification deleted.'), fail);
-    return h('article','card', h('div','top', h('b','',n.title), h('span','pill ' + (n.targetMode === 'all' ? 'none' : 'active'), n.targetMode === 'all' ? 'All' : 'Selected VIP'), h('span','sp'), del),
+    return h('article','card', h('div','top', h('b','',n.title), h('span','pill ' + (n.targetMode === 'all' ? 'none' : 'active'), n.targetMode === 'all' ? 'All' : n.targetMode === 'selected_user' ? 'Member' : 'Selected VIP'), h('span','sp'), del),
       h('p','',n.message), h('div','muted small', fT(ms(n.createdAt)) + ' · To: ' + to + ' · Read by ' + (n.readBy || []).length));
   }) : [h('div','empty','No notifications sent yet.')]));
 }
@@ -780,31 +845,108 @@ $('resetAll').onclick = () => { const l = users.filter(u => vipState(u) !== 'act
 let payF = 'pending'; seg('paySeg', f => { payF = f; rPay(); });
 function rPay(){
   const pend = pays.filter(p => p.status === 'pending').length; $('payBadge').hidden = !pend; $('payBadge').textContent = pend;
-  const list = pays.filter(p => payF === 'all' || p.status === payF); $('payCount').textContent = list.length + ' shown';
+  const q = $('payQ').value.trim().toLowerCase();
+  const list = pays.filter(p => q ? (p.orderId || p.id).toLowerCase().includes(q) : payF === 'all' || p.status === payF); $('payCount').textContent = list.length + ' shown';
   $('payList').replaceChildren(...(list.length ? list.map(p => {
     const acts = h('div','top');
     if(p.status === 'pending'){
       const ok = h('button','btn sm blue','Approve & activate VIP'), no = h('button','btn sm danger','Reject');
       ok.onclick = () => approvePay(p); no.onclick = () => rejectPay(p); acts.append(ok, no);
     }
+    if(p.status === 'rejected'){
+      const un = h('button','btn sm','Undo reject (back to pending)'); un.onclick = () => undoReject(p); acts.append(un);
+    }
     return h('article','card', h('div','top', h('b','', p.name || p.email || p.uid), h('span','muted small', p.email || ''), h('span','sp'), h('span','pill ' + (p.status === 'approved' ? 'tp' : p.status === 'rejected' ? 'expired' : 'warn'), p.status)),
-      h('div','lv', h('div','',h('span','','Plan'), p.planName), h('div','',h('span','','Amount'), (p.currency || '') + ' ' + (p.amount || 0)), h('div','',h('span','','Method'), p.method || '—'), h('div','',h('span','','Reference'), p.reference || '—')),
+      h('div','lv', h('div','',h('span','','Order ID'), p.orderId || p.id), h('div','',h('span','','Plan'), p.planName), h('div','',h('span','','Amount'), (p.currency || '') + ' ' + (p.amount || 0)), h('div','',h('span','','Method'), p.method || '—'), h('div','',h('span','','Reference'), p.reference || '—')),
       p.note ? h('p','muted',p.note) : '', h('div','muted small', 'Submitted ' + fT(ms(p.createdAt)) + (p.reviewedBy ? ' · Reviewed by ' + p.reviewedBy : '') + (p.rejectReason ? ' · ' + p.rejectReason : '')), acts);
   }) : [h('div','empty','No payments in this view.')]));
 }
+// current packages [days, USD]; days:null = lifetime
+const PLANS = {'14d':[14,15], '30d':[30,25], '180d':[180,99], life:[null,199]};
+$('payQ').oninput = () => rPay();
 async function approvePay(p){
-  const u = users.find(x => x.id === p.uid), n = Date.now(), act = u && vipState(u) === 'active', until = (act ? Math.max(n, ms(u.vipExpiresAt)) : n) + p.days*DAY;
-  if(!confirm('Approve ' + p.planName + ' for ' + (p.name || p.email || p.uid) + '? VIP will run until ' + fD(until) + '.')) return;
+  const u = users.find(x => x.id === p.uid), n = Date.now(), act = u && vipState(u) === 'active';
+  const life = p.planId === 'life' || (act && !ms(u.vipExpiresAt));   // a lifetime member stays lifetime
+  const until = life ? null : (act ? Math.max(n, ms(u.vipExpiresAt)) : n) + p.days*DAY;
+  const pk = packs.find(x => x.id === p.planId), c = p.coupon && coupons.find(x => x.id === p.coupon);
+  const base = p.offer ? pk?.offerPrice : pk?.price;
+  const want = !p.coupon ? base : c && (!c.planId || c.planId === p.planId) ? Math.round((base - c.price) * 100) / 100 : null;
+  const ok = pk && p.currency === 'USD' && p.days === pk.days && p.amount === want;
+  const end = life ? 'for Lifetime' : 'until ' + fD(until);
+  if(!confirm((ok ? '' : '⚠️ This payment does NOT match the current packages. Check it carefully.\n\n')
+    + 'Order ' + (p.orderId || p.id) + '\n' + 'Approve ' + p.planName + ' (' + p.currency + ' ' + p.amount + ') for ' + (p.name || p.email || p.uid) + '? VIP will run ' + end + '.\n\nTXID: ' + p.reference)) return;
   try{
     await setDoc(doc(db,'users',p.uid), {uid:p.uid, isVip:true, vipStatus:'active', vipStart:act ? (ms(u.vipStart) || n) : n, vipExpiresAt:until,
       vipHistory:arrayUnion({action:'purchased', at:n, expiresAt:until, by:admin.email || admin.uid, paymentId:p.id})}, {merge:true});
     await updateDoc(doc(db,'payments',p.id), {status:'approved', reviewedAt:serverTimestamp(), reviewedBy:admin.email || admin.uid, vipExpiresAt:until});
-    toast('Approved. VIP active until ' + fD(until) + '.');
+    toast('Approved. VIP active ' + end + '.');
   }catch(x){ fail(x); }
+}
+function notifyMember(p, title, message){
+  return addDoc(collection(db,'notifications'), {title, message, targetMode:'selected_user', targetUids:[p.uid], createdAt:serverTimestamp(), createdBy:admin.email || admin.uid, readBy:[]});
 }
 async function rejectPay(p){
   const r = prompt('Reason for rejecting (optional):', ''); if(r === null) return;
-  updateDoc(doc(db,'payments',p.id), {status:'rejected', rejectReason:r.trim(), reviewedAt:serverTimestamp(), reviewedBy:admin.email || admin.uid}).then(() => toast('Payment rejected.'), fail);
+  const reason = r.trim();
+  try{
+    await updateDoc(doc(db,'payments',p.id), {status:'rejected', rejectReason:reason, reviewedAt:serverTimestamp(), reviewedBy:admin.email || admin.uid});
+    toast('Payment rejected.'); slot(p, -1);
+  }catch(x){ return fail(x); }
+  try{
+    await notifyMember(p, 'Payment rejected', 'Your payment (Order ' + (p.orderId || p.id) + ', ' + (p.planName || 'VIP') + ') was rejected.' + (reason ? ' Reason: ' + reason + '.' : '') + ' Please check the TXID and submit again, or contact support.');
+  }catch(x){ toast('Rejected, but the member notification failed to send.'); console.warn(x); }
+}
+async function undoReject(p){
+  if(!confirm('Undo the rejection of order ' + (p.orderId || p.id) + '? It will go back to Pending.')) return;
+  try{
+    await updateDoc(doc(db,'payments',p.id), {status:'pending', rejectReason:deleteField(), reviewedAt:deleteField(), reviewedBy:deleteField()});
+    toast('Back to pending.'); slot(p, 1);
+  }catch(x){ return fail(x); }
+  try{
+    await notifyMember(p, 'Payment under review again', 'Your payment (Order ' + (p.orderId || p.id) + ') is back in review. We will update you shortly.');
+  }catch(x){ console.warn(x); }
+}
+
+/* ---------- packages, offers, coupons ---------- */
+let packs = [], coupons = [];
+function slot(p, n){ const refs = [p.coupon && doc(db,'coupons',p.coupon), p.offer && doc(db,'packages',p.planId)].filter(Boolean); refs.forEach(r => updateDoc(r, {used:increment(n)}).catch(fail)); }
+const field = (label, value, type = 'text') => { const i = h('input'); i.type = type; if(type === 'checkbox') i.checked = !!value; else i.value = value ?? '';
+  const l = h('label','', label + ' ', i); l.style.cssText = 'display:inline-block;margin:0 12px 10px 0'; return [l, i]; };
+const button = (text, cls, fn) => { const b = h('button','btn sm ' + cls, text); b.type = 'button'; b.onclick = fn; return b; };
+const typing = id => $(id).contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
+function rPk(){
+  if(typing('pkList')) return;
+  $('pkList').replaceChildren(...packs.map(p => {
+    const [a,name] = field('Name', p.name), [b,days] = field('Days (empty = lifetime)', p.days, 'number'), [c,price] = field('Price $', p.price, 'number'),
+      [d,on] = field('Offer on', p.offerOn, 'checkbox'), [e,title] = field('Offer title', p.offerTitle), [f,op] = field('Offer price $', p.offerPrice, 'number'),
+      [g,slots] = field('Offer slots', p.offerSlots, 'number'), [i,reset] = field('Reset sold count', false, 'checkbox');
+    const save = () => {
+      if(!name.value.trim() || !num(price.value)) return toast('Enter a name and a price.');
+      if(on.checked && (!num(op.value) || !num(slots.value))) return toast('Enter the offer price and slots.');
+      setDoc(doc(db,'packages',p.id), {name:name.value.trim(), days:num(days.value) || null, price:num(price.value), offerOn:on.checked, offerTitle:title.value.trim(),
+        offerPrice:num(op.value), offerSlots:num(slots.value), ...(reset.checked && {used:0})}, {merge:true}).then(() => { document.activeElement.blur(); rPk(); toast('Saved.'); }, fail);
+    };
+    return h('article','card', h('div','',a,b,c), h('div','',d,e,f,g,i), h('p','muted small', 'Offer slots left: ' + Math.max(0,(p.offerSlots || 0) - (p.used || 0)) + ' of ' + (p.offerSlots || 0)),
+      button('Save','blue',save), ' ', button('Delete','danger', () => confirm('Delete ' + p.name + '?') && deleteDoc(doc(db,'packages',p.id)).catch(fail)));
+  }));
+  rCp();
+}
+$('cpShow').onchange = e => setDoc(doc(db,'packages','_settings'), {showCoupon:e.target.checked}, {merge:true}).then(() => toast('Saved.'), fail);
+$('pkAdd').onclick = () => setDoc(doc(db,'packages','p' + Date.now()), {name:'New package', days:30, price:25, active:true, used:0}).catch(fail);
+function rCp(){
+  if(typing('cpList')) return;
+  const [a,code] = field('Code',''), [b,price] = field('Discount $ (amount off)','','number'), [c,max] = field('Max uses (empty = no limit)','','number');
+  const sel = h('select'); sel.setAttribute('aria-label','Package'); sel.append(new Option('All packages',''), ...packs.map(p => new Option(p.name, p.id)));
+  const add = () => {
+    const id = code.value.trim().toUpperCase();
+    if(!/^[A-Z0-9_-]{3,30}$/.test(id) || !num(price.value)) return toast('Code needs 3+ letters or numbers, and a discount amount.');
+    if(coupons.some(x => x.id === id)) return toast('That code already exists.');
+    setDoc(doc(db,'coupons',id), {planId:sel.value, price:num(price.value), maxUses:num(max.value), used:0, active:true}).then(() => { document.activeElement.blur(); rCp(); toast('Coupon added.'); }, fail);
+  };
+  $('cpList').replaceChildren(h('article','card', a, b, c, sel, ' ', button('Add coupon','blue',add)), ...coupons.map(x =>
+    h('article','card', h('b','',x.id), h('p','muted small', '$' + x.price + ' off, ' + (packs.find(p => p.id === x.planId)?.name || 'All packages') + ', used ' + (x.used || 0) + (x.maxUses ? ' of ' + x.maxUses : '') + (x.active ? '' : ' (off)')),
+      button(x.active ? 'Turn off' : 'Turn on', '', () => updateDoc(doc(db,'coupons',x.id), {active:!x.active}).catch(fail)), ' ',
+      button('Delete','danger', () => confirm('Delete ' + x.id + '?') && deleteDoc(doc(db,'coupons',x.id)).catch(fail)))));
 }
 
 /* ---------- security rules reference ---------- */
@@ -817,22 +959,24 @@ service cloud.firestore { match /databases/{db}/documents {
   function vipKeys(){ return ['isVip','vipStatus','vipStart','vipExpiresAt','vipHistory']; }
 
   function keys(){ return request.resource.data.diff(resource.data).affectedKeys(); }
-  // starting balance is written once; balance only moves together with a check-in
-  function balanceOk(){ return !('startBalance' in resource.data)
-    || (!keys().hasAny(['startBalance','balanceSetAt']) && (!keys().hasAny(['balance']) || keys().hasAny(['lastCheckin']))); }
-  // a day's check-in can be changed only once
-  function editOk(){ return !keys().hasAny(['lastCheckin']) || !('lastCheckin' in resource.data)
-    || request.resource.data.lastCheckin.date > resource.data.lastCheckin.date
-    || (request.resource.data.lastCheckin.date == resource.data.lastCheckin.date
-        && resource.data.lastCheckin.get('edited', false) == false
-        && request.resource.data.lastCheckin.get('edited', false) == true); }
+  // account-sharing flags: a member can raise them, never lower or remove them
+  function flagsOk(){ return
+       (!keys().hasAny(['suspicious_activity']) || request.resource.data.get('suspicious_activity', false) == true)
+    && (!keys().hasAny(['sharing_alerts']) || request.resource.data.get('sharing_alerts', 0) == resource.data.get('sharing_alerts', 0) + 1)
+    && (!keys().hasAny(['last_login_at']) || request.resource.data.get('last_login_at', null) == request.time); }
 
   match /users/{uid} {
+    match /login_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.timestamp == request.time;
+      allow update, delete: if isAdmin();
+    }
     allow read: if isAdmin() || request.auth.uid == uid;
-    allow create: if isAdmin() || (request.auth.uid == uid && request.resource.data.isVip != true && request.resource.data.credits <= 1);
+    allow create: if isAdmin() || (request.auth.uid == uid && request.resource.data.isVip != true && request.resource.data.credits <= 1
+      && request.resource.data.get('suspicious_activity', false) == false && request.resource.data.get('sharing_alerts', 0) == 0);
     allow update: if isAdmin()
       || (request.auth.uid == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(vipKeys())
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['credits']) || request.resource.data.credits <= resource.data.credits) && balanceOk() && editOk())
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['credits']) || request.resource.data.credits <= resource.data.credits) && flagsOk())
       || (request.auth.uid == uid && resource.data.isVip == true
           && resource.data.vipExpiresAt <= request.time.toMillis()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVip','vipStatus'])
@@ -852,10 +996,35 @@ service cloud.firestore { match /databases/{db}/documents {
     allow create, delete: if isAdmin();
     allow update: if isAdmin() || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']));
   }
+  function takesSlot(max) {
+    let id = request.resource.data.lastOrder;
+    let pay = /databases/$(db)/documents/payments/$(id);
+    return signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used','lastOrder'])
+      && request.resource.data.used == resource.data.used + 1 && (max == 0 || request.resource.data.used <= max)
+      && !exists(pay) && getAfter(pay).data.uid == request.auth.uid;
+  }
+  match /packages/{id} {
+    allow read: if signedIn();
+    allow create, delete: if isAdmin();
+    allow update: if isAdmin() || (resource.data.offerOn == true && takesSlot(resource.data.offerSlots) && getAfter(/databases/$(db)/documents/payments/$(request.resource.data.lastOrder)).data.planId == id);
+  }
+  match /coupons/{id} {
+    allow get: if signedIn();
+    allow list, create, delete: if isAdmin();
+    allow update: if isAdmin() || (resource.data.active == true && takesSlot(resource.data.maxUses) && getAfter(/databases/$(db)/documents/payments/$(request.resource.data.lastOrder)).data.coupon == id);
+  }
   match /payments/{id} {
     allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending';
     allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     allow update, delete: if isAdmin();
+  }
+
+  match /autoSignals/{pid} {
+    allow read: if signedIn();
+    allow create, update: if signedIn()
+      && request.resource.data.pid == pid
+      && request.resource.data.keys().hasOnly(['pid','pair','dir','tf','entry','stop','tp1','tp2','kind','score','createdMs','by','done','status','doneAt','history']);
+    allow delete: if isAdmin();
   }
 }}`;
 </script>
