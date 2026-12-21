@@ -191,6 +191,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
     <nav role="tablist" id="tabs">
       <button role="tab" data-t="overview" aria-selected="true">🏠 Overview</button>
       <button role="tab" data-t="signals" aria-selected="false">📈 Signals</button>
+      <button role="tab" data-t="levels" aria-selected="false">🎯 Daily Key Levels</button>
       <button role="tab" data-t="leaders" aria-selected="false">🏆 Profit Leaderboard</button>
       <button role="tab" data-t="balances" aria-selected="false">💰 Balances</button>
       <button role="tab" data-t="vip" aria-selected="false">⭐ VIP Members</button>
@@ -246,6 +247,15 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
       </section>
 
       <!-- ============ PROFIT LEADERBOARD ============ -->
+      <section id="t-levels" hidden>
+        <div class="card"><h2>Daily key levels</h2>
+          <label>Pair <select id="klPair"></select></label>
+          <p class="muted small" id="klInfo"></p>
+          <div id="klRows"></div>
+          <div class="bar" style="margin:10px 0 0;flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="klBuy">+ Buy zone</button><button type="button" class="btn" id="klSell">+ Sell zone</button><button type="button" class="btn primary" id="klGo">Publish levels</button></div>
+        </div>
+      </section>
+
       <section id="t-leaders" hidden>
         <div class="bar"><h2 style="margin:0">Profit leaderboard</h2>
           <div class="seg" id="lbSeg"><button data-f="day" aria-pressed="true">Daily</button><button data-f="7" aria-pressed="false">7 days</button><button data-f="30" aria-pressed="false">30 days</button><button data-f="90" aria-pressed="false">90 days</button></div>
@@ -387,7 +397,7 @@ onAuthStateChanged(auth, u => {
 });
 
 /* ---------- tabs ---------- */
-const TABS = ['overview','signals','leaders','balances','vip','members','notifs','payments'];
+const TABS = ['overview','signals','levels','leaders','balances','vip','members','notifs','payments'];
 function showTab(t){
   document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.t === t));
   TABS.forEach(n => $('t-' + n).hidden = n !== t);
@@ -405,8 +415,51 @@ function start(){
     users.sort((a,b) => ms(b.lastLoginAt) - ms(a.lastLoginAt)); expire(); rVip(); rMem(); rPick(); rNot(); rLead(); rBal(); rOv(); });
   L(query(collection(db,'notifications'), orderBy('createdAt','desc'), limit(100)), s => { notifs = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rNot(); });
   L(query(collection(db,'payments'), orderBy('createdAt','desc'), limit(1000)), s => { pays = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rPay(); rOv(); });
+  klDirty = false; L(collection(db,'keyLevels'), s => { klDocs = Object.fromEntries(s.docs.map(d => [d.id, d.data({serverTimestamps:'estimate'})])); if(!klDirty) klLoad(); });
   expT = setInterval(() => { expire(); rVip(); rMem(); rPick(); rLead(); rOv(); }, 30000);
 }
+
+/* ================= DAILY KEY LEVELS ================= */
+let klDocs = {}, klDirty = false;
+$('klPair').replaceChildren(...PAIRS.map(p => new Option(p, p.replace('/',''))));
+function klRow(z = {type:'buy'}){
+  const inp = (k, ph, v) => { const i = h('input'); i.dataset.k = k; i.placeholder = ph; i.value = v ?? ''; if(k !== 'note') i.inputMode = 'decimal'; i.style.cssText = 'flex:1;min-width:110px'; return i; };
+  const sel = h('select'); sel.dataset.k = 'type'; sel.append(new Option('Buy zone','buy'), new Option('Sell zone','sell')); sel.value = z.type;
+  const del = h('button','btn','Remove'); del.type = 'button';
+  const row = h('div','bar', sel, inp('price','Level price',z.price ?? z.from), inp('note','Note (optional)',z.note), del);
+  row.style.cssText = 'flex-wrap:wrap;gap:8px;margin:8px 0'; row.dataset.id = z.id || '';
+  del.onclick = () => { row.remove(); klDirty = true; };
+  $('klRows').append(row);
+}
+function klLoad(){
+  const d = klDocs[$('klPair').value];
+  $('klRows').replaceChildren(); (d?.zones || []).forEach(klRow);
+  $('klInfo').textContent = d ? 'Last published ' + fT(ms(d.updatedAt)) : 'No levels published for this pair yet.';
+  klDirty = false;
+}
+$('klPair').onchange = klLoad;
+$('klRows').oninput = () => klDirty = true;
+$('klBuy').onclick = () => { klRow({type:'buy'}); klDirty = true; };
+$('klSell').onclick = () => { klRow({type:'sell'}); klDirty = true; };
+$('klGo').onclick = async () => {
+  const id = $('klPair').value, old = klDocs[id]?.zones || [], zones = [];
+  for(const row of $('klRows').children){
+    const v = k => row.querySelector(`[data-k=${k}]`).value.trim();
+    const price = num(v('price'));
+    if(!price) return toast('Every zone needs a level price.');
+    const z = {type:v('type'), price, note:v('note')};
+    const same = old.find(o => o.id === row.dataset.id && o.type === z.type && (o.price ?? o.from) === z.price);
+    // unchanged zones keep their id and time, so a touched zone stays invalid after republishing
+    zones.push({...z, id: same ? same.id : Date.now().toString(36) + Math.random().toString(36).slice(2,7), at: same ? same.at : Date.now()});
+  }
+  if(!zones.length && !confirm('Remove all published levels for this pair?')) return;
+  try{
+    klDirty = false;
+    if(zones.length) await setDoc(doc(db,'keyLevels',id), {pair:$('klPair').selectedOptions[0].text, zones, updatedAt:serverTimestamp()});
+    else await deleteDoc(doc(db,'keyLevels',id));
+    klLoad(); toast('Key levels published.');
+  }catch(e){ klDirty = true; fail(e); }
+};
 
 /* ================= OVERVIEW ================= */
 const money = (c, v) => (c ? c + ' ' : '') + Number(v).toLocaleString('en-US', {maximumFractionDigits:2});
@@ -787,6 +840,10 @@ service cloud.firestore { match /databases/{db}/documents {
     allow delete: if isAdmin();
   }
   match /signals/{id} {
+    allow read: if signedIn();
+    allow create, update, delete: if isAdmin();
+  }
+  match /keyLevels/{id} {
     allow read: if signedIn();
     allow create, update, delete: if isAdmin();
   }
