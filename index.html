@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b1020">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
 <title>MD AUTO ANALYZER · Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath d='M5 23l7-8 5 4 10-11' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:dark;
---bg:#0b1020;--panel:#121a2e;--raise:#1a2440;--field:#0e1528;--line:#24304f;--line2:#334166;
---ink:#f1f5f9;--text:#e2e8f0;--muted:#94a3b8;
---blue:#3b82f6;--blue2:#60a5fa;--blueD:#2563eb;--tint:#15244a;
---green:#34d399;--red:#f87171;--amber:#fbbf24;
+:root{color-scheme:light;
+--bg:#f5f7fa;--panel:#ffffff;--raise:#f1f4f8;--field:#ffffff;--line:#e3e8ef;--line2:#cbd5e1;
+--ink:#0b0f19;--text:#1f2937;--muted:#5b6678;
+--blue:#1d4ed8;--blue2:#1d4ed8;--blueD:#2563eb;--tint:#eaf1ff;
+--green:#15803d;--red:#dc2626;--amber:#b45309;
 --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;--sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --sidebar-w:230px}
 *{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
@@ -26,15 +26,15 @@ button{background:none;border:1px solid transparent;border-radius:8px;cursor:poi
 button:hover{background:var(--raise)}button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
 input,select,textarea{width:100%;min-height:38px;padding:6px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--field);color:var(--text)}
-input::placeholder,textarea::placeholder{color:#64748b}
+input::placeholder,textarea::placeholder{color:#94a3b8}
 select option{background:var(--panel);color:var(--text)}
 textarea{min-height:70px;resize:vertical}
 label{display:block;font-size:11.5px;font-weight:600;color:var(--muted)}label>*{margin-top:4px;font-weight:400;color:var(--text)}
 .btn{border-color:var(--line2);background:var(--raise);color:var(--text);min-height:34px;padding:4px 13px;font-weight:600}
-.btn:hover{border-color:#64748b;background:#222f52}
+.btn:hover{border-color:#94a3b8;background:#e8edf4}
 .btn.primary,.btn.blue{background:var(--blueD);border-color:var(--blueD);color:#fff}.btn.primary:hover,.btn.blue:hover{background:var(--blue);border-color:var(--blue)}
 .btn.sm{min-height:30px;padding:2px 10px;font-size:12px}
-.btn.danger{border-color:#7f1d1d;color:var(--red);background:transparent}.btn.danger:hover{background:#7f1d1d;color:#fff;border-color:#7f1d1d}
+.btn.danger{border-color:#fca5a5;color:var(--red);background:#fff}.btn.danger:hover{background:var(--red);color:#fff;border-color:var(--red)}
 .brand{font-weight:800;font-size:15px;letter-spacing:.07em;color:var(--ink)}.brand span{color:var(--blue2)}.brand small{font-weight:600;color:var(--muted);letter-spacing:0;margin-left:8px}
 
 /* ---- LAYOUT ---- */
@@ -54,23 +54,23 @@ label{display:block;font-size:11.5px;font-weight:600;color:var(--muted)}label>*{
 .mobile-bar .sp{flex:1}
 .hamburger{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:8px}
 .hamburger span{display:block;width:20px;height:2px;background:var(--ink);border-radius:2px}
-.sidebar-backdrop{display:none;position:fixed;inset:0;background:rgba(2,6,23,.65);z-index:29}
+.sidebar-backdrop{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:29}
 main{flex:1 0 auto;max-width:1100px;margin:0 auto;padding:16px;width:100%}
 .page-foot{margin:auto auto 0;width:100%;max-width:1100px;padding:0 16px calc(8px + env(safe-area-inset-bottom))}
 
 h2{font-size:16px;color:var(--ink);margin-bottom:10px}h3{font-size:13px;color:var(--ink)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0f172a0f}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.w{grid-column:1/-1}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.bar .sp{flex:1}.bar input{max-width:260px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{border:1px solid var(--line2);border-radius:999px;padding:2px 13px;min-height:30px;font-weight:600;color:var(--muted);background:var(--panel)}
 .seg button[aria-pressed="true"]{border-color:var(--blueD);background:var(--blueD);color:#fff}
 .muted{color:var(--muted)}.small{font-size:11.5px}.mono{font-family:var(--mono)}
 .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;border:1px solid var(--line2);white-space:nowrap}
-.pill.active,.pill.on{background:var(--tint);color:var(--blue2);border-color:#1e3a8a}.pill.expired{background:#7f1d1d;color:#fecaca;border-color:#7f1d1d}
-.pill.none,.pill.off{background:var(--raise);color:var(--muted)}.pill.tp{background:#064e3b;color:#6ee7b7;border-color:#065f46}
-.pill.warn{background:#422006;color:var(--amber);border-color:#713f12}
-.dir{font:700 11px var(--mono);padding:3px 10px;border-radius:999px;color:#fff}.dir.BUY{background:var(--blueD)}.dir.SELL{background:#dc2626}
-.sig{border-left:4px solid #dc2626}.sig.BUY{border-left-color:var(--blue)}
+.pill.active,.pill.on{background:var(--tint);color:var(--blue2);border-color:#bfdbfe}.pill.expired{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+.pill.none,.pill.off{background:var(--raise);color:var(--muted)}.pill.tp{background:#dcfce7;color:#166534;border-color:#bbf7d0}
+.pill.warn{background:#fef3c7;color:#92400e;border-color:#fde68a}
+.dir{font:700 11px var(--mono);padding:3px 10px;border-radius:999px;color:#fff}.dir.BUY{background:var(--green)}.dir.SELL{background:var(--red)}
+.sig{border-left:4px solid var(--red)}.sig.BUY{border-left-color:var(--green)}
 .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.top .sp{flex:1}.top select{width:auto;min-height:32px}
 .lv{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0;font:600 13px var(--mono);color:var(--ink)}.lv span{font:600 10px var(--sans);color:var(--muted);display:block;text-transform:uppercase;letter-spacing:.05em}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}table{width:100%;border-collapse:collapse;min-width:820px}
@@ -83,12 +83,12 @@ td .u{font:11px var(--mono);color:var(--muted);overflow-wrap:anywhere;max-width:
 .radios{display:flex;gap:10px;flex-wrap:wrap}.radios label{flex:1 1 220px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--text);font-weight:600;cursor:pointer}
 .radios label:has(input:checked){border-color:var(--blue);background:var(--tint)}.radios input{width:auto;min-height:0;margin-right:6px}
 details summary{cursor:pointer;color:var(--blue2);font-weight:600;font-size:12px}
-pre{background:#070b16;color:#cbd5e1;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto;font:11.5px/1.5 var(--mono);margin-top:8px}
-dialog{margin:auto;width:min(460px,94vw);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:18px;padding:18px;box-shadow:0 24px 70px #000a}
-dialog::backdrop{background:rgba(2,6,23,.7)}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;background:#1e293b;color:#fff;border:1px solid var(--line2);border-radius:999px;padding:9px 18px;max-width:90vw;text-align:center}
-.gate{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:16px;background:radial-gradient(800px 480px at 12% 8%,#2563eb30,transparent 62%),var(--bg)}
-.gbox{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 30px 80px #0009}
+pre{background:#f8fafc;color:#1f2937;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto;font:11.5px/1.5 var(--mono);margin-top:8px}
+dialog{margin:auto;width:min(460px,94vw);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:18px;padding:18px;box-shadow:0 24px 70px #0f172a33}
+dialog::backdrop{background:rgba(15,23,42,.45)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;background:#0b0f19;color:#fff;border:1px solid #0b0f19;border-radius:999px;padding:9px 18px;max-width:90vw;text-align:center}
+.gate{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:16px;background:radial-gradient(800px 480px at 12% 8%,#2563eb1f,transparent 62%),var(--bg)}
+.gbox{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 20px 60px #0f172a1f}
 .gbox .brand{margin-bottom:4px}.gbox form{display:grid;gap:10px;margin-top:14px}.err{color:var(--red);font-weight:600;margin-top:8px;overflow-wrap:anywhere}
 
 .podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}.podium:empty{display:none}
@@ -109,8 +109,8 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
 .stat>b,.stat .v{font:700 24px/1.25 var(--mono);color:var(--ink);margin-top:4px;overflow-wrap:anywhere}
 .stat .v div{font-size:18px}.stat .v div:first-child{font-size:22px}
 .stat small{color:var(--muted);font-size:11.5px}
-.stat.hot{border-color:#92400e;background:#231808}.stat.hot>b{color:var(--amber)}
-.stat.live>span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px;box-shadow:0 0 0 3px #34d39930}
+.stat.hot{border-color:#fcd34d;background:#fffbeb}.stat.hot>b{color:var(--amber)}
+.stat.live>span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px;box-shadow:0 0 0 3px #15803d26}
 .stat.money>b,.stat.money .v{color:var(--green)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-bottom:14px}.two .card{margin:0;min-width:0}
 .card>.bar{margin-bottom:6px}
@@ -119,14 +119,14 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
 .bars{display:flex;align-items:stretch;gap:4px;height:140px;margin-top:8px}
 .bars .col{display:flex;flex-direction:column;flex:1;min-width:0;gap:4px}
 .bars .ba{flex:1;display:flex;align-items:flex-end}
-.bars i{display:block;width:100%;background:linear-gradient(180deg,var(--blue2),var(--blueD));border-radius:4px 4px 0 0;min-height:2px}
+.bars i{display:block;width:100%;background:linear-gradient(180deg,#60a5fa,var(--blueD));border-radius:4px 4px 0 0;min-height:2px}
 .bars i.z{background:var(--line2)}
 .bars small{font:600 9px var(--mono);color:var(--muted);text-align:center}
 .bars .col.today small{color:var(--blue2)}
 
 /* ---- RESPONSIVE ---- */
 @media (max-width:860px){
-  .sidebar{position:fixed;left:0;top:0;bottom:0;height:auto;width:min(280px,84vw);transform:translateX(-100%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s;box-shadow:0 0 40px rgba(0,0,0,.5);padding-top:calc(14px + env(safe-area-inset-top))}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;height:auto;width:min(280px,84vw);transform:translateX(-100%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s;box-shadow:0 0 40px rgba(15,23,42,.2);padding-top:calc(14px + env(safe-area-inset-top))}
   .sidebar.open{transform:translateX(0);visibility:visible;transition:transform .25s ease}
   .sidebar-backdrop.show{display:block}
   .mobile-bar{display:flex}
@@ -239,7 +239,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
           <label>Entry<input name="entry" inputmode="decimal" required></label><label>Stop loss<input name="stopLoss" inputmode="decimal" required></label>
           <label>TP1<input name="tp1" inputmode="decimal" required></label><label>TP2 (optional)<input name="tp2" inputmode="decimal"></label>
           <label class="w">Note<textarea name="note" placeholder="Reason, risk advice, what to watch"></textarea></label></div>
-          <div class="bar" style="margin:10px 0 0"><button class="btn primary" id="sfGo">Publish signal</button><button type="button" class="btn" id="sfCancel" hidden>Cancel edit</button><span class="muted small" id="sfErr"></span></div>
+          <div class="bar" style="margin:10px 0 0"><button class="btn primary" id="sfGo">Publish signal</button><button type="button" class="btn" id="sfCancel" hidden>Cancel edit</button><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="tg" checked style="width:auto;min-height:0;margin:0">Telegram group ekatath yawanna</label><span class="muted small" id="sfErr"></span></div>
           <datalist id="pairs"></datalist></form>
         <div class="bar"><h2 style="margin:0">All signals</h2><span class="muted small" id="sigCount"></span></div>
         <div id="sigList"></div>
@@ -469,6 +469,21 @@ function rOv(){
     h('div','r', h('div','mono', money(p.currency, num(p.amount))), h('span','pill ' + (p.status === 'approved' ? 'tp' : p.status === 'rejected' ? 'expired' : 'warn'), p.status || '—')))) : [h('div','empty','No payments yet.')]));
 }
 
+/* ================= TELEGRAM ================= */
+const TG_API = 'https://delicate-bar-74ba.amayadissanayaka7.workers.dev';   // your Worker URL, e.g. 'https://md-signals.YOURNAME.workers.dev' (the bot token stays in the Worker)
+async function tgSend(id, type, signal, replyTo, changed){
+  if(!TG_API) return toast('Telegram is not set up yet: fill in TG_API in admin.html.');
+  try{
+    const res = await fetch(TG_API.replace(/\/$/, '') + '/signal', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({idToken:await admin.getIdToken(), type, signal, replyTo, changed}), signal:AbortSignal.timeout(15000)});
+    const r = await res.json();
+    if(!r.ok) return toast('Telegram failed: ' + r.error);
+    toast('Sent to the Telegram group.');
+    /* remember the first message, so later updates are sent as replies to it */
+    if(!replyTo) await updateDoc(doc(db,'signals',id), {tgMessageId:r.messageId});
+  }catch(e){ toast('Telegram failed: ' + (e.code || e.message)); }
+}
+
 /* ================= 1. SIGNALS ================= */
 let editId = '';
 const sf = $('sf');
@@ -482,14 +497,17 @@ sf.onsubmit = async e => { e.preventDefault();
     : (d.tp1 - d.entry)*dir <= 0 ? 'TP1 must be ' + (dir > 0 ? 'above' : 'below') + ' entry.' : d.tp2 && (d.tp2 - d.tp1)*dir <= 0 ? 'TP2 must be beyond TP1.' : '';
   $('sfErr').textContent = bad; if(bad) return;
   $('sfGo').disabled = true;
+  const toTg = f.tg.checked;
   try{
     if(editId){
       const old = signals.find(x => x.id === editId) || {}, changed = Object.keys(ELBL).filter(k => String(d[k] ?? '') !== String(old[k] ?? ''));
       if(!changed.length){ toast('No changes to save.'); resetSf(); return; }
       await updateDoc(doc(db,'signals',editId), {...d, updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:changed, editCount:increment(1)});
       toast('Signal Edit published, live for all users (' + changed.map(k => ELBL[k]).join(', ') + ').');
+      if(toTg) tgSend(editId, 'edit', d, old.tgMessageId, changed.map(k => ELBL[k]).join(', '));
     }
-    else{ await addDoc(collection(db,'signals'), {...d, published:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:admin.email || admin.uid}); toast('Signal published.'); }
+    else{ const ref = await addDoc(collection(db,'signals'), {...d, published:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:admin.email || admin.uid}); toast('Signal published.');
+      if(toTg) tgSend(ref.id, 'new', d); }
     resetSf();
   }catch(x){ fail(x); } finally{ $('sfGo').disabled = false; }
 };
@@ -497,16 +515,18 @@ function rSig(){
   $('sigCount').textContent = signals.length + ' total · ' + signals.filter(s => s.status === 'Active').length + ' active';
   $('sigList').replaceChildren(...(signals.length ? signals.map(s => {
     const st = h('select'); st.setAttribute('aria-label','Status'); STATUSES.forEach(x => st.add(new Option(x))); st.value = STATUSES.includes(s.status) ? s.status : 'Active';
-    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:['status'], editCount:increment(1)}).then(() => toast('Status set to ' + st.value + '.'), fail);
+    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:['status'], editCount:increment(1)}).then(() => { toast('Status set to ' + st.value + '.'); tgSend(s.id, 'status', {...s, status:st.value}, s.tgMessageId); }, fail);
     const edit = h('button','btn sm','Edit'), del = h('button','btn sm danger','Delete');
     edit.onclick = () => { const f = sf.elements; editId = s.id; f.pair.value = s.pair || ''; f.direction.value = s.direction; f.timeframe.value = s.timeframe; f.status.value = st.value;
       f.entry.value = s.entry || ''; f.stopLoss.value = s.stopLoss || ''; f.tp1.value = s.tp1 || ''; f.tp2.value = s.tp2 || ''; f.note.value = s.note || '';
       $('sfTitle').textContent = 'Edit signal · ' + s.pair; $('sfGo').textContent = 'Save changes'; $('sfCancel').hidden = false; scrollTo({top:0, behavior:'smooth'}); };
     del.onclick = () => confirm('Delete the ' + s.pair + ' ' + s.direction + ' signal? It disappears from the site immediately.') && deleteDoc(doc(db,'signals',s.id)).then(() => toast('Signal deleted.'), fail);
+    const tg = h('button','btn sm', s.tgMessageId ? 'Resend to Telegram' : 'Send to Telegram');
+    tg.onclick = () => confirm('Send the ' + s.pair + ' ' + s.direction + ' signal to the Telegram group?') && tgSend(s.id, 'new', s);
     const lv = (k, v) => h('div','', h('span','',k), v ? String(v) : '—');
     return h('article','card sig ' + s.direction, h('div','top', h('b','',s.pair), h('span','dir ' + s.direction, s.direction), h('span','pill none',s.timeframe), h('span','sp'), st),
       h('div','lv', lv('Entry',s.entry), lv('Stop loss',s.stopLoss), lv('TP1',s.tp1), s.tp2 ? lv('TP2',s.tp2) : ''),
-      s.note ? h('p','muted',s.note) : '', h('div','top', h('span','muted small','Published ' + fT(ms(s.createdAt)) + ' · Updated ' + fT(ms(s.updatedAt)) + (s.editCount ? ' · Edited ' + s.editCount + '×' : '')), h('span','sp'), edit, del));
+      s.note ? h('p','muted',s.note) : '', h('div','top', h('span','muted small','Published ' + fT(ms(s.createdAt)) + ' · Updated ' + fT(ms(s.updatedAt)) + (s.editCount ? ' · Edited ' + s.editCount + '×' : '')), h('span','sp'), tg, edit, del));
   }) : [h('div','empty','No signals yet. Publish the first one above.')]));
 }
 
@@ -655,7 +675,7 @@ function openPnl(id){
     stat('Best day', days.length ? usd(Math.max(...days.map(x => x.v))) : '—'));
   const pts = [0, ...days.map(x => x.run)], lo = Math.min(...pts), span = (Math.max(...pts) - lo) || 1;
   const y = v => 104 - (v - lo) / span * 98, X = i => i / ((pts.length - 1) || 1) * 400;
-  $('pdChart').innerHTML = days.length ? '<svg viewBox="0 0 400 110" preserveAspectRatio="none" role="img" aria-label="Running total"><line vector-effect="non-scaling-stroke" x1="0" x2="400" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#475569" stroke-dasharray="4"/><polyline vector-effect="non-scaling-stroke" fill="none" stroke="#60a5fa" stroke-width="2" points="' + pts.map((v,i) => X(i) + ',' + y(v)).join(' ') + '"/></svg>' : '';
+  $('pdChart').innerHTML = days.length ? '<svg viewBox="0 0 400 110" preserveAspectRatio="none" role="img" aria-label="Running total"><line vector-effect="non-scaling-stroke" x1="0" x2="400" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#94a3b8" stroke-dasharray="4"/><polyline vector-effect="non-scaling-stroke" fill="none" stroke="#2563eb" stroke-width="2" points="' + pts.map((v,i) => X(i) + ',' + y(v)).join(' ') + '"/></svg>' : '';
   $('pdBody').replaceChildren(...days.slice().reverse().map(x => h('tr','', h('td','mono', x.pnlDate), h('td',tone(x.v), usd(x.v)), h('td','mono', usd(x.run)), h('td','', fT(ms(x.at)), x.edited ? h('div','muted small', editNote(x)) : ''))));
   pdCsvData = {name:u.id, days};
   $('pd').showModal();
