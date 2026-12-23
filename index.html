@@ -243,6 +243,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
           <label>Status<select name="status"></select></label>
           <label>Entry<input name="entry" inputmode="decimal" required></label><label>Stop loss<input name="stopLoss" inputmode="decimal" required></label>
           <label>TP1<input name="tp1" inputmode="decimal" required></label><label>TP2 (optional)<input name="tp2" inputmode="decimal"></label>
+          <label>TP3 (optional)<input name="tp3" inputmode="decimal"></label><label>TP4 (optional)<input name="tp4" inputmode="decimal"></label>
           <label class="w">Note<textarea name="note" placeholder="Reason, risk advice, what to watch"></textarea></label></div>
           <div class="bar" style="margin:10px 0 0"><button class="btn primary" id="sfGo">Publish signal</button><button type="button" class="btn" id="sfCancel" hidden>Cancel edit</button><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="tg" checked style="width:auto;min-height:0;margin:0">Telegram group ekatath yawanna</label><span class="muted small" id="sfErr"></span></div>
           <datalist id="pairs"></datalist></form>
@@ -348,8 +349,8 @@ const ADMIN_UIDS   = ["3BamPOOJCoW6KKvgv97laF6t4mI2"];
 const FIREBASE_CONFIG = {apiKey:"AIzaSyD1qdVVbnZaupb64g31GcouHNs1cA_6YG4",authDomain:"mdanalyzer-e7564.firebaseapp.com",projectId:"mdanalyzer-e7564",
   storageBucket:"mdanalyzer-e7564.firebasestorage.app",messagingSenderId:"104236654213",appId:"1:104236654213:web:81e754c12bc970db8a53ec",measurementId:"G-RWPPF5YPMS"};
 const app = initializeApp(FIREBASE_CONFIG), auth = getAuth(app), db = getFirestore(app);
-const $ = id => document.getElementById(id), DAY = 864e5, STATUSES = ['Active','TP1 Hit','TP2 Hit','SL Hit','Closed'];
-const ELBL = {pair:'Pair',direction:'Direction',timeframe:'Timeframe',status:'Status',entry:'Entry',stopLoss:'Stop loss',tp1:'TP1',tp2:'TP2',note:'Notes'};
+const $ = id => document.getElementById(id), DAY = 864e5, STATUSES = ['Active','TP1 Hit','TP2 Hit','TP3 Hit','TP4 Hit','SL Hit','BE Hit','Closed'];
+const ELBL = {pair:'Pair',direction:'Direction',timeframe:'Timeframe',status:'Status',entry:'Entry',stopLoss:'Stop loss',tp1:'TP1',tp2:'TP2',tp3:'TP3',tp4:'TP4',note:'Notes'};
 const PAIRS = 'XAU/USD XAG/USD BTC/USD EUR/USD GBP/USD USD/JPY USD/CHF AUDUSD USD/CAD NZD/USD EUR/JPY GBP/JPY EUR/GBP AUD/JPY'.split(' ');
 $('pairs').replaceChildren(...PAIRS.map(p => new Option(p)));
 $('sf').status.replaceChildren(...STATUSES.map(s => new Option(s)));
@@ -561,16 +562,23 @@ async function tgSend(id, type, signal, replyTo, changed){
 }
 
 /* ================= 1. SIGNALS ================= */
+// highest TP reached, kept when the status later becomes BE Hit / SL Hit / Closed
+const tpNum = st => +(/^TP(\d)/.exec(st || '')?.[1] || 0);
+const tpHit = (st, old = {}) => st === 'Active' ? 0 : tpNum(st) || old.tpHit || tpNum(old.status);
 let editId = '';
 const sf = $('sf');
 function resetSf(){ editId = ''; sf.reset(); $('sfTitle').textContent = 'Publish a signal'; $('sfGo').textContent = 'Publish signal'; $('sfCancel').hidden = true; $('sfErr').textContent = ''; }
 $('sfCancel').onclick = resetSf;
 sf.onsubmit = async e => { e.preventDefault();
   const f = sf.elements, d = {pair:f.pair.value.trim().toUpperCase(), direction:f.direction.value, timeframe:f.timeframe.value, status:f.status.value,
-    entry:num(f.entry.value), stopLoss:num(f.stopLoss.value), tp1:num(f.tp1.value), tp2:num(f.tp2.value) || null, note:f.note.value.trim()};
+    entry:num(f.entry.value), stopLoss:num(f.stopLoss.value), tp1:num(f.tp1.value), tp2:num(f.tp2.value) || null, tp3:num(f.tp3.value) || null, tp4:num(f.tp4.value) || null, note:f.note.value.trim()};
   const dir = d.direction === 'BUY' ? 1 : -1, bad = !d.pair ? 'Enter a pair.' : !(d.entry && d.stopLoss && d.tp1) ? 'Entry, stop loss and TP1 must be numbers above 0.'
     : (d.entry - d.stopLoss)*dir <= 0 ? 'For ' + d.direction + ', stop loss must be ' + (dir > 0 ? 'below' : 'above') + ' entry.'
-    : (d.tp1 - d.entry)*dir <= 0 ? 'TP1 must be ' + (dir > 0 ? 'above' : 'below') + ' entry.' : d.tp2 && (d.tp2 - d.tp1)*dir <= 0 ? 'TP2 must be beyond TP1.' : '';
+    : (d.tp1 - d.entry)*dir <= 0 ? 'TP1 must be ' + (dir > 0 ? 'above' : 'below') + ' entry.' : ['tp2','tp3','tp4'].some(k => f[k].value.trim() && !d[k]) ? 'TP2, TP3 and TP4 must be numbers above 0.'
+    : (d.tp3 && !d.tp2) || (d.tp4 && !d.tp3) ? 'Fill the TP levels in order (TP2, then TP3, then TP4).'
+    : d.tp2 && (d.tp2 - d.tp1)*dir <= 0 ? 'TP2 must be beyond TP1.'
+    : d.tp3 && (d.tp3 - d.tp2)*dir <= 0 ? 'TP3 must be beyond TP2.'
+    : d.tp4 && (d.tp4 - d.tp3)*dir <= 0 ? 'TP4 must be beyond TP3.' : '';
   $('sfErr').textContent = bad; if(bad) return;
   $('sfGo').disabled = true;
   const toTg = f.tg.checked;
@@ -578,11 +586,11 @@ sf.onsubmit = async e => { e.preventDefault();
     if(editId){
       const old = signals.find(x => x.id === editId) || {}, changed = Object.keys(ELBL).filter(k => String(d[k] ?? '') !== String(old[k] ?? ''));
       if(!changed.length){ toast('No changes to save.'); resetSf(); return; }
-      await updateDoc(doc(db,'signals',editId), {...d, updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:changed, editCount:increment(1)});
+      await updateDoc(doc(db,'signals',editId), {...d, tpHit:tpHit(d.status, old), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:changed, editCount:increment(1)});
       toast('Signal Edit published, live for all users (' + changed.map(k => ELBL[k]).join(', ') + ').');
       if(toTg) tgSend(editId, 'edit', d, old.tgMessageId, changed.map(k => ELBL[k]).join(', '));
     }
-    else{ const ref = await addDoc(collection(db,'signals'), {...d, published:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:admin.email || admin.uid}); toast('Signal published.');
+    else{ const ref = await addDoc(collection(db,'signals'), {...d, tpHit:tpHit(d.status), published:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:admin.email || admin.uid}); toast('Signal published.');
       if(toTg) tgSend(ref.id, 'new', d); }
     resetSf();
   }catch(x){ fail(x); } finally{ $('sfGo').disabled = false; }
@@ -591,17 +599,17 @@ function rSig(){
   $('sigCount').textContent = signals.length + ' total · ' + signals.filter(s => s.status === 'Active').length + ' active';
   $('sigList').replaceChildren(...(signals.length ? signals.map(s => {
     const st = h('select'); st.setAttribute('aria-label','Status'); STATUSES.forEach(x => st.add(new Option(x))); st.value = STATUSES.includes(s.status) ? s.status : 'Active';
-    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:['status'], editCount:increment(1)}).then(() => { toast('Status set to ' + st.value + '.'); tgSend(s.id, 'status', {...s, status:st.value}, s.tgMessageId); }, fail);
+    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, tpHit:tpHit(st.value, s), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:['status'], editCount:increment(1)}).then(() => { toast('Status set to ' + st.value + '.'); tgSend(s.id, 'status', {...s, status:st.value}, s.tgMessageId); }, fail);
     const edit = h('button','btn sm','Edit'), del = h('button','btn sm danger','Delete');
     edit.onclick = () => { const f = sf.elements; editId = s.id; f.pair.value = s.pair || ''; f.direction.value = s.direction; f.timeframe.value = s.timeframe; f.status.value = st.value;
-      f.entry.value = s.entry || ''; f.stopLoss.value = s.stopLoss || ''; f.tp1.value = s.tp1 || ''; f.tp2.value = s.tp2 || ''; f.note.value = s.note || '';
+      f.entry.value = s.entry || ''; f.stopLoss.value = s.stopLoss || ''; f.tp1.value = s.tp1 || ''; f.tp2.value = s.tp2 || ''; f.tp3.value = s.tp3 || ''; f.tp4.value = s.tp4 || ''; f.note.value = s.note || '';
       $('sfTitle').textContent = 'Edit signal · ' + s.pair; $('sfGo').textContent = 'Save changes'; $('sfCancel').hidden = false; scrollTo({top:0, behavior:'smooth'}); };
     del.onclick = () => confirm('Delete the ' + s.pair + ' ' + s.direction + ' signal? It disappears from the site immediately.') && deleteDoc(doc(db,'signals',s.id)).then(() => toast('Signal deleted.'), fail);
     const tg = h('button','btn sm', s.tgMessageId ? 'Resend to Telegram' : 'Send to Telegram');
     tg.onclick = () => confirm('Send the ' + s.pair + ' ' + s.direction + ' signal to the Telegram group?') && tgSend(s.id, 'new', s);
     const lv = (k, v) => h('div','', h('span','',k), v ? String(v) : '—');
     return h('article','card sig ' + s.direction, h('div','top', h('b','',s.pair), h('span','dir ' + s.direction, s.direction), h('span','pill none',s.timeframe), h('span','sp'), st),
-      h('div','lv', lv('Entry',s.entry), lv('Stop loss',s.stopLoss), lv('TP1',s.tp1), s.tp2 ? lv('TP2',s.tp2) : ''),
+      h('div','lv', lv('Entry',s.entry), lv('Stop loss',s.stopLoss), lv('TP1',s.tp1), s.tp2 ? lv('TP2',s.tp2) : '', s.tp3 ? lv('TP3',s.tp3) : '', s.tp4 ? lv('TP4',s.tp4) : ''),
       s.note ? h('p','muted',s.note) : '', h('div','top', h('span','muted small','Published ' + fT(ms(s.createdAt)) + ' · Updated ' + fT(ms(s.updatedAt)) + (s.editCount ? ' · Edited ' + s.editCount + '×' : '')), h('span','sp'), tg, edit, del));
   }) : [h('div','empty','No signals yet. Publish the first one above.')]));
 }
@@ -835,7 +843,7 @@ function rBal(){
 
 /* ================= CREDITS ================= */
 async function resetCredits(list){
-  const v = prompt('Credits to give (' + list.length + ' member' + (list.length === 1 ? '' : 's') + '). Usage count is reset to 0.', '1'); if(v === null) return;
+  const v = prompt('Credits to give (' + list.length + ' member' + (list.length === 1 ? '' : 's') + '). Usage count is reset to 0.', '2'); if(v === null) return;
   const n = Math.max(0, Math.floor(Number(v))); if(!Number.isFinite(n)) return toast('Enter a number.');
   try{ await Promise.all(list.map(u => updateDoc(doc(db,'users',u.id), {credits:n, used:0}))); toast('Credits reset to ' + n + ' for ' + list.length + ' member' + (list.length === 1 ? '' : 's') + '.'); }catch(x){ fail(x); }
 }
@@ -972,7 +980,7 @@ service cloud.firestore { match /databases/{db}/documents {
       allow update, delete: if isAdmin();
     }
     allow read: if isAdmin() || request.auth.uid == uid;
-    allow create: if isAdmin() || (request.auth.uid == uid && request.resource.data.isVip != true && request.resource.data.credits <= 1
+    allow create: if isAdmin() || (request.auth.uid == uid && request.resource.data.isVip != true && request.resource.data.credits <= 2
       && request.resource.data.get('suspicious_activity', false) == false && request.resource.data.get('sharing_alerts', 0) == 0);
     allow update: if isAdmin()
       || (request.auth.uid == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(vipKeys())
@@ -984,7 +992,7 @@ service cloud.firestore { match /databases/{db}/documents {
     allow delete: if isAdmin();
   }
   match /signals/{id} {
-    allow read: if signedIn();
+    allow read: if signedIn() && canTrade();   // VIP members and admin only
     allow create, update, delete: if isAdmin();
   }
   match /keyLevels/{id} {
@@ -1019,11 +1027,54 @@ service cloud.firestore { match /databases/{db}/documents {
     allow update, delete: if isAdmin();
   }
 
+  // Shared Auto Analyze signals. Only VIP members and the admin can write, past results cannot be edited or removed.
+  function canTrade(){
+    let u = get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+    return isAdmin() || (u.get('isVip', false) == true
+      && (u.get('vipExpiresAt', null) == null || u.get('vipExpiresAt', null) > request.time.toMillis()));
+  }
+  function nearNow(t){ return t is number && t > request.time.toMillis() - 300000 && t < request.time.toMillis() + 300000; }
+  function newSignal(pid){
+    let d = request.resource.data;
+    return d.keys().hasOnly(['pid','pair','dir','tf','entry','stop','tp1','tp2','kind','score','createdMs','by','done','status','history'])
+      && d.pid == pid && d.by == request.auth.uid && d.done == false && d.status == 'active' && nearNow(d.createdMs)
+      && d.pair is string && d.pair.size() <= 20 && d.tf is string && d.tf.size() <= 5 && d.kind is string && d.kind.size() <= 40 && d.score is number
+      && d.dir in [1, -1] && d.entry is number && d.stop is number && d.tp1 is number && d.tp2 is number
+      && d.entry > 0 && d.stop > 0 && d.tp1 > 0
+      && (d.entry - d.stop) * d.dir > 0 && (d.tp1 - d.entry) * d.dir > 0 && (d.tp2 == 0 || (d.tp2 - d.tp1) * d.dir > 0);
+  }
+  // the new history is the old one (oldest dropped at 60) plus exactly one record of the signal that just ended
+  function addsRecord(status, at){
+    let o = resource.data.get('history', []);
+    let h = request.resource.data.history;
+    let keep = o.size() < 60 ? o.size() : 59;
+    let r = h[h.size() - 1];
+    let d = resource.data;
+    return h.size() == keep + 1 && (keep == 0 || h[0:keep] == o[o.size() - keep:o.size()])
+      && r.keys().hasOnly(['pid','pair','dir','tf','entry','stop','tp1','tp2','kind','score','createdMs','status','doneAt'])
+      && r.pid == d.pid && r.pair == d.pair && r.dir == d.dir && r.tf == d.tf && r.createdMs == d.createdMs
+      && r.entry == d.entry && r.stop == d.stop && r.tp1 == d.tp1 && r.tp2 == d.get('tp2', 0)
+      && r.kind == d.get('kind', '') && r.score == d.get('score', 0) && r.status == status && r.doneAt == at;
+  }
+  // close a running signal once: levels and time stay as they were
+  function closesSignal(){
+    let d = request.resource.data;
+    return resource.data.done == false && keys().hasOnly(['done','status','doneAt','history'])
+      && d.done == true && d.status in ['tp','tp2','tp3','tp1sl','tp2sl','be','tp1be','tp2be','sl','missed']
+      && nearNow(d.doneAt) && addsRecord(d.status, d.doneAt);
+  }
+  // a new signal may replace one only after it is closed, or after 7 days (then it is filed as expired)
+  function replacesSignal(pid){
+    let d = request.resource.data;
+    return newSignal(pid) && (
+         (resource.data.done == true && d.history == resource.data.get('history', []))
+      || (resource.data.done == false && resource.data.createdMs < request.time.toMillis() - 168 * 3600000
+          && addsRecord('expired', d.createdMs)));
+  }
   match /autoSignals/{pid} {
     allow read: if signedIn();
-    allow create, update: if signedIn()
-      && request.resource.data.pid == pid
-      && request.resource.data.keys().hasOnly(['pid','pair','dir','tf','entry','stop','tp1','tp2','kind','score','createdMs','by','done','status','doneAt','history']);
+    allow create: if signedIn() && canTrade() && newSignal(pid) && request.resource.data.history.size() == 0;
+    allow update: if signedIn() && canTrade() && (closesSignal() || replacesSignal(pid));
     allow delete: if isAdmin();
   }
 }}`;
