@@ -96,6 +96,11 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .podium button.first{background:var(--blueD);border-color:var(--blueD);color:#fff}
 .podium b{display:block;font:700 20px var(--mono);margin-top:4px}
 .up{color:var(--green)}.dn{color:var(--red)}
+input[type=checkbox],input[type=radio]{width:auto;min-height:0}
+.at-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:10px 0}
+label.at-hold{display:flex;gap:8px;align-items:center;margin-bottom:12px}.at-hold input{width:18px;height:18px;margin:0;flex:none}
+.at-act{display:flex;gap:8px;flex-wrap:wrap}
+.at-badge{display:inline-block;margin-top:6px;padding:2px 10px;border:1px solid currentColor;border-radius:999px;font-size:12px;font-weight:700}
 #pdChart{height:110px;margin-bottom:8px;overflow:hidden}
 #pdChart svg{display:block;width:100%;height:100%}
 #pd{width:min(560px,94vw)}
@@ -194,6 +199,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
     <nav role="tablist" id="tabs">
       <button role="tab" data-t="overview" aria-selected="true">🏠 Overview</button>
       <button role="tab" data-t="signals" aria-selected="false">📈 Signals</button>
+      <button role="tab" data-t="auto" aria-selected="false">⚡ Auto Trades</button>
       <button role="tab" data-t="levels" aria-selected="false">🎯 Daily Key Levels</button>
       <button role="tab" data-t="leaders" aria-selected="false">🏆 Profit Leaderboard</button>
       <button role="tab" data-t="results" aria-selected="false">📊 Results</button>
@@ -201,6 +207,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
       <button role="tab" data-t="balances" aria-selected="false">💰 Balances</button>
       <button role="tab" data-t="vip" aria-selected="false">⭐ VIP Members</button>
       <button role="tab" data-t="packages" aria-selected="false">📦 VIP Packages</button>
+      <button role="tab" data-t="team" aria-selected="false">🎬 Admin Team</button>
       <button role="tab" data-t="members" aria-selected="false">👥 Members</button>
       <button role="tab" data-t="notifs" aria-selected="false">🔔 Notifications</button>
       <button role="tab" data-t="payments" aria-selected="false">💳 Payments <span class="pill warn" id="payBadge" hidden>0</span></button>
@@ -275,6 +282,24 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
       </section>
 
       <!-- ============ RESULTS ============ -->
+      <section id="t-auto" hidden>
+        <h2>Auto Analyzer trades</h2><p>Edits reach members within seconds and apply from the moment you save. Live pips use the Binance price, so a member’s feed may differ slightly.</p>
+        <div class="stats" id="atStats"></div>
+        <h3>Running</h3><div id="atRun"></div>
+        <h3>P&amp;L report</h3>
+        <div class="card" style="margin-bottom:14px">
+          <div class="seg" id="drSeg" style="margin-bottom:10px"><button type="button" data-f="today" aria-pressed="true">Today</button><button type="button" data-f="yday" aria-pressed="false">Yesterday</button><button type="button" data-f="7" aria-pressed="false">7 days</button><button type="button" data-f="30" aria-pressed="false">30 days</button><button type="button" data-f="month" aria-pressed="false">This month</button></div>
+          <div class="grid"><label>From (Sri Lanka time)<input type="date" id="drFrom"></label><label>To<input type="date" id="drTo"></label></div>
+          <div class="stats" id="drStats" style="margin-top:10px"></div>
+          <div id="drList"></div>
+          <button type="button" class="btn primary" id="drPng">Download P&amp;L image</button>
+          <button type="button" class="btn" id="drCsv">Download CSV</button>
+          <p class="muted small">A trade belongs to the day its signal was created. Running trades are not counted. Only the last 60 finished trades of each pair are stored.</p>
+        </div>
+        <h3>Finished</h3>
+        <div class="seg" id="atSeg" style="margin-bottom:10px"><button data-f="all" aria-pressed="true">All</button><button data-f="tp" aria-pressed="false">TP hit</button><button data-f="be" aria-pressed="false">BE hit</button><button data-f="sl" aria-pressed="false">SL hit</button><button data-f="missed" aria-pressed="false">Missed</button></div><div class="card" id="atDone"></div>
+      </section>
+
       <section id="t-results" hidden>
         <h2>Results</h2><p>Mark a wrong result as Invalid. It is not counted, and members see the label and your reason.</p>
         <div class="card" id="rvList"></div>
@@ -301,6 +326,14 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
         <div class="bar"><div class="seg" id="vipSeg"><button data-f="all" aria-pressed="true">All VIP</button><button data-f="active" aria-pressed="false">Active</button><button data-f="expired" aria-pressed="false">Expired</button><button data-f="d1" aria-pressed="false" style="color:#dc2626">🔴 Ends in 24h</button><button data-f="d2" aria-pressed="false" style="color:#b45309">🟠 Ends in 2 days</button></div><span class="sp"></span><button class="btn blue" id="vipAdd">Add VIP</button></div>
         <div class="card tw" style="padding:0"><table><thead><tr><th>Member</th><th>Status</th><th>Started</th><th>Expires</th><th>Actions</th></tr></thead><tbody id="vipBody"></tbody></table></div>
         <p class="muted small">Expired VIPs are switched to <b>isVip: false</b> / <b>vipStatus: "expired"</b> automatically (on load and every 30 seconds while this page is open). Their details and VIP history stay in this list.</p>
+      </section>
+
+      <!-- ============ ADMIN TEAM ============ -->
+      <section id="t-team" hidden>
+        <p class="muted small">Only these members see the <b>Replay video</b> button on the site.</p>
+        <div class="card tw" style="padding:0"><table><thead><tr><th>Team member</th><th>Email</th><th></th></tr></thead><tbody id="teamBody"></tbody></table></div>
+        <div class="bar"><input id="teamQ" type="search" placeholder="Search a member by name or email to add" aria-label="Search members to add"></div>
+        <div class="card tw" style="padding:0"><table><tbody id="teamFind"></tbody></table></div>
       </section>
 
       <!-- ============ MEMBERS ============ -->
@@ -422,7 +455,7 @@ onAuthStateChanged(auth, u => {
 });
 
 /* ---------- tabs ---------- */
-const TABS = ['resEdit','results','overview','signals','levels','leaders','balances','vip','packages','members','notifs','payments'];
+const TABS = ['auto','resEdit','results','overview','signals','levels','leaders','balances','vip','packages','team','members','notifs','payments'];
 function showTab(t){
   document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.t === t));
   TABS.forEach(n => $('t-' + n).hidden = n !== t);
@@ -482,7 +515,7 @@ function rEdit(){
 }
 $('reQ').oninput = () => rEdit();
 function rRes(){
-  const items = signals.filter(s => s.status !== 'Active').map(s => ({key:s.id, pair:s.pair, dir:s.direction, st:s.status, at:ms(s.createdAt), src:'Admin'}));
+  const items = signals.filter(s => s.status !== 'Active').map(s => ({key:s.id, pair:s.pair, dir:s.direction, st:shownStatus(s.status, s), at:ms(s.createdAt), src:'Admin'}));
   const seen = new Set();
   autoDocs.forEach(d => [...(d.history || []), ...(d.status === 'active' ? [] : [d])].forEach(x => {
     const key = d.id + '_' + x.createdMs; if(seen.has(key)) return; seen.add(key);
@@ -504,6 +537,275 @@ function rRes(){
   }) : [h('div','empty','No finished results yet.')]));
 }
 
+/* ================= AUTO ANALYZER TRADES ================= */
+const atPrice = {}, atDrafts = {};   // unsaved typing survives live refreshes
+let atFilter = 'all';
+seg('atSeg', f => { atFilter = f; rAuto(); });
+const atPip = id => id === 'XAUUSD' ? 0.1 : id === 'XAGUSD' ? 0.01 : id === 'BTCUSD' ? 1 : id.includes('JPY') ? 0.01 : 0.0001;
+const atRunning = () => autoDocs.filter(d => !d.done && d.status === 'active');
+const atName = {tp:'TP hit',tp2:'TP2 hit',tp3:'TP3 hit',be:'BE hit',sl:'SL hit',tp1be:'TP1 hit',tp2be:'TP2 hit',tp3be:'TP3 hit',tp1sl:'TP1 then SL',tp2sl:'TP2 then SL',missed:'Entry missed',expired:'Expired',review:'Under review'};
+/* replays a running trade on Binance candles, same rules as the member page, to know whether break-even is on or was hit */
+const atState = {}, atScanAt = {};
+function atScan(d, rows){
+  const b = d.orig ? {...d, stop:d.orig.stop, tp1:d.orig.tp1} : d, mods = d.mods || [];
+  let stop = b.stop, tp1 = b.tp1, hold = false, be = false, beT = 0, filled = false, tp = false, closed = '', i = 0;
+  const fromAbove = rows.length && +rows[0][1] >= d.entry;
+  const apply = at => { for(; i < mods.length && mods[i].at <= at; i++){ const m = mods[i]; stop = m.stop; tp1 = m.tp1; hold = !!m.hold; be = !!m.be; beT = 0; } };
+  for(const r of rows){
+    const ct = +r[0], high = +r[2], low = +r[3];
+    apply(ct);
+    if(!filled){
+      if(!(fromAbove ? low <= d.entry : high >= d.entry)) continue;
+      filled = true;
+      if((d.entry - stop) * d.dir > 0 && (d.dir > 0 ? low <= stop : high >= stop)){ closed = 'sl'; break; }
+      continue;
+    }
+    const lossSide = (d.entry - stop) * d.dir > 1e-9, beOn = be && lossSide && ct > beT, stopP = beOn ? d.entry : stop;
+    const stopped = d.dir > 0 ? low <= stopP : high >= stopP, reached = d.dir > 0 ? high >= tp1 : low <= tp1;
+    const asBe = beOn || Math.abs(d.entry - stop) <= 1e-9;
+    if(!tp && stopped){ closed = asBe ? 'be' : 'sl'; break; }
+    if(tp && !reached && stopped){ closed = asBe ? 'tp1be' : 'tp1sl'; break; }
+    if(reached) tp = true;
+    if(!be && !hold && (d.dir > 0 ? high - d.entry : d.entry - low) / atPipOf(d.id) >= 30){ be = true; beT = ct; }
+  }
+  if(!closed) apply(Date.now());
+  return {be, tp, closed};
+}
+const atBeOn = d => { const s = atState[d.id + d.createdMs], last = (d.mods || []).slice(-1)[0] || {};
+  return s && !s.closed ? s.be : !!last.be; };
+function atPips(){
+  atRunning().forEach(d => { const o = $('atb-' + d.id); if(!o) return;
+    const s = atState[d.id + d.createdMs], on = atBeOn(d), btn = $('atbtn-' + d.id);
+    const hit = s?.closed;
+    o.textContent = hit === 'be' ? 'BE hit: price came back to entry' : hit === 'tp1be' || hit === 'tp1sl' ? 'TP1 hit' : hit === 'sl' ? 'SL hit'
+      : (s?.tp ? 'TP1 hit · ' : '') + (on ? 'Break-even ON: SL at entry' : 'Break-even OFF');
+    o.className = 'at-badge' + (hit === 'sl' ? ' dn' : on || hit || s?.tp ? ' up' : '');
+    btn.textContent = on ? 'Turn break-even off' : 'Move SL to break-even';
+    btn.disabled = !!hit;
+  });
+  atRunning().forEach(d => { const o = $('atp-' + d.id), p = atPrice[d.id]; if(!o) return;
+    const v = p ? (p - d.entry) * d.dir / atPip(d.id) : 0;
+    let note = '';
+    if(p && (p - d.stop) * d.dir <= 0) note = ' · past the stop loss';
+    else if(p && (p - (d.tp2 || d.tp1)) * d.dir >= 0) note = ' · past the last target';
+    else if(p && (p - d.tp1) * d.dir >= 0) note = ' · past TP1';
+   
+    o.textContent = p ? 'Price ' + p + ' · ' + (v >= 0 ? '+' : '') + v.toFixed(1) + ' pips from entry' + note : 'No live price for this pair'; });
+}
+async function atTick(){
+  if($('t-auto').hidden) return;
+  for(const d of atRunning()){
+    const url = d.id === 'XAUUSD' ? 'https://fapi.binance.com/fapi/v1/ticker/price?symbol=XAUUSDT' : d.id === 'BTCUSD' ? 'https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT' : '';
+    if(url) try{ atPrice[d.id] = +(await (await fetch(url, {cache:'no-store'})).json()).price; }catch(e){ delete atPrice[d.id]; }
+    const key = d.id + d.createdMs, sym = d.id === 'XAUUSD' ? 'https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT' : d.id === 'BTCUSD' ? 'https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT' : '';
+    if(sym && Date.now() - (atScanAt[key] || 0) > 10000){
+      atScanAt[key] = Date.now();
+      const age = Date.now() - d.createdMs, iv = age < 864e5 ? '1m' : age < 432e6 ? '5m' : '15m';
+      try{ const rows = await (await fetch(sym + '&interval=' + iv + '&limit=1500&startTime=' + d.createdMs, {cache:'no-store'})).json();
+        if(Array.isArray(rows)) atState[key] = atScan(d, rows); }catch(e){}
+    }
+  }
+  atPips();
+}
+async function atSave(d, f){
+  const last = (d.mods || []).slice(-1)[0] || {};
+  const m = {at:Date.now(), stop:f.stop, tp1:f.tp1, tp2:f.tp2, hold:f.hold, be:!f.hold && (f.be || !!last.be)};
+  if(f.be){ m.be = true; m.stop = d.entry; }
+  else if(m.stop !== d.stop) m.be = false;
+  if(!m.stop || (m.tp1 - d.entry) * d.dir <= 0 || (m.tp2 && (m.tp2 - m.tp1) * d.dir < 0)) return toast('Check the SL / TP levels.');
+  const p = atPrice[d.id];
+  if(p && (p - m.stop) * d.dir <= 0 && !confirm('The price is already past this stop. The trade will close now. Save?')) return;
+  try{
+    await updateDoc(doc(db,'autoSignals',d.id), {stop:m.stop, tp1:m.tp1, tp2:m.tp2, orig:d.orig || {stop:d.stop, tp1:d.tp1, tp2:d.tp2 || 0}, mods:arrayUnion(m)});
+    delete atDrafts[d.id + d.createdMs]; delete atState[d.id + d.createdMs]; delete atScanAt[d.id + d.createdMs]; toast('Saved');
+  }catch(e){ toast('Not saved: ' + (e.code || e.message) + ' (publish the new Firestore rules)'); }
+}
+/* a TP that was reached counts as that TP's pips, a plain SL is the loss, plain BE is zero (same as the member page) */
+const AT_CRYPTO = {ETH:2, BNB:2, SOL:2, XRP:4, ADA:4, DOGE:5, AVAX:2, LINK:3, DOT:3, LTC:2, TRX:5, BCH:2, ATOM:3};
+const atPipOf = id => AT_CRYPTO[id.slice(0,-3)] && id.endsWith('USD') ? Math.pow(10, 1 - AT_CRYPTO[id.slice(0,-3)]) : atPip(id);
+const atTp = st => st === 'tp' ? 1 : +(/^tp([1-4])/.exec(st)?.[1] || 0);
+function atResultPips(x){
+  const n = atTp(x.status), pip = atPipOf(x.pid);
+  if(n) return Math.round(Math.abs((x['tp' + n] || x.tp1) - x.entry) / pip * 10) / 10;
+  return x.status === 'sl' ? Math.round((x.stop - x.entry) * x.dir / pip * 10) / 10 : 0;
+}
+const atSign = v => (v > 0 ? '+' : '') + v.toFixed(1);
+const atKey = x => x.pid + '_' + x.createdMs;
+let atDone = [];
+async function atRemove(x, removed){
+  if(!confirm(removed ? 'Remove this trade? Members will no longer see it.' : 'Restore this trade?')) return;
+  const by = admin.email || admin.uid, reason = removed ? 'Removed by admin' : 'Restored by admin';
+  const o = overrides[atKey(x)], keep = !!o?.active && (o.status !== 'same' || Object.keys(o.fields || {}).length > 0);   // an earlier correction survives remove / restore
+  const data = {active:removed || keep, removed, status:keep ? o.status : 'same', fields:keep ? o.fields || {} : {}, reason, original:(x.raw || x).status, by, updatedAt:serverTimestamp(), log:arrayUnion({removed, reason, by, at:Date.now()})};
+  try{ await setDoc(doc(db,'resultOverrides',atKey(x)), data, {mergeFields:Object.keys(data)}); toast(removed ? 'Removed' : 'Restored'); }
+  catch(e){ toast('Not saved: ' + (e.code || e.message)); }
+}
+let drPreset = 'today';   // '' = dates typed by hand
+seg('drSeg', f => { drPreset = f; rReport(); });
+function drRange(){
+  if(drPreset){
+    const now = Date.now(), today = lkDay(now);
+    $('drTo').value = drPreset === 'yday' ? lkDay(now - DAY) : today;
+    $('drFrom').value = drPreset === 'today' ? today : drPreset === 'yday' ? lkDay(now - DAY) : drPreset === 'month' ? today.slice(0,8) + '01' : lkDay(now - (drPreset - 1)*DAY);
+  }
+  return [$('drFrom').value || $('drTo').value || lkDay(Date.now()), $('drTo').value || lkDay(Date.now())].sort();
+}
+/* the admin's correction of a finished auto trade, laid over the stored record */
+function atFix(x){
+  const o = overrides[atKey(x)];
+  if(!o?.active) return x;
+  const f = o.fields || {}, y = {...x, raw:x};
+  if(f.entry) y.entry = num(f.entry);
+  if(f.stopLoss) y.stop = num(f.stopLoss);
+  if(f.tp1) y.tp1 = num(f.tp1);
+  if(f.tp2) y.tp2 = num(f.tp2);
+  if(o.status !== 'same') y.status = o.status === 'tp1' ? 'tp' : o.status;
+  if(o.status !== 'same' || Object.keys(f).length) y.note = o.reason;
+  return y;
+}
+function atEdit(x){
+  const raw = x.raw || x, o = overrides[atKey(x)], on = !!o?.active;
+  const inp = v => { const i = h('input'); i.inputMode = 'decimal'; i.value = v || ''; return i; };
+  const res = h('select');
+  [['same','No change (' + (atName[raw.status] || raw.status) + ')'], ['tp1','TP1 hit'], ['tp2','TP2 hit'], ['be','BE hit'], ['sl','SL hit'], ['missed','Entry missed'], ['review','Under review (not counted)']].forEach(([v, t]) => res.add(new Option(t, v)));
+  res.value = on ? o.status : 'same';
+  const boxes = {entry:inp(x.entry), stopLoss:inp(x.stop), tp1:inp(x.tp1), tp2:inp(x.tp2)};
+  const why = h('input'); why.value = 'Corrected by admin';
+  const save = h('button','btn primary','Save'), close = h('button','btn','Cancel'), reset = h('button','btn danger','Back to original');
+  save.type = close.type = reset.type = 'button'; reset.hidden = !x.note;
+  const d = h('dialog','', h('h2','', 'Edit trade · ' + x.pair + ' ' + (x.dir > 0 ? 'BUY' : 'SELL')), h('p','muted small', fT(x.createdMs)),
+    h('label','','Result', res), h('div','at-grid', h('label','','Entry', boxes.entry), h('label','','Stop loss', boxes.stopLoss), h('label','','TP1', boxes.tp1), h('label','','TP2', boxes.tp2)),
+    h('label','','Reason', why), h('div','at-act', save, close, reset));
+  d.lastChild.style.marginTop = '12px';
+  d.onclose = () => d.remove(); close.onclick = () => d.close();
+  const target = {key:atKey(x), st:raw.status};
+  reset.onclick = () => { saveOv(target, false, 'same', 'Back to original', {}); d.close(); };
+  save.onclick = () => {
+    const old = {entry:raw.entry, stopLoss:raw.stop, tp1:raw.tp1, tp2:raw.tp2}, fields = {}, val = {};
+    for(const [k, i] of Object.entries(boxes)){
+      val[k] = num(i.value);
+      if(i.value.trim() && !val[k]) return toast('Levels must be numbers above 0.');
+      if(val[k] && val[k] !== Number(old[k] || 0)) fields[k] = String(val[k]);
+    }
+    const st = res.value === 'same' ? raw.status : res.value;
+    if(!val.entry || !val.stopLoss || !val.tp1) return toast('Entry, stop loss and TP1 are needed.');
+    if((val.tp1 - val.entry) * raw.dir <= 0 || (val.tp2 && (val.tp2 - val.tp1) * raw.dir < 0)) return toast('Check the TP levels.');
+    if(atTp(st) === 2 && !val.tp2) return toast('Type the TP2 price first.');
+    if(!why.value.trim()) return toast('Type a reason.');
+    const changed = res.value !== 'same' || Object.keys(fields).length > 0;
+    if(!changed && !x.note){ d.close(); return; }
+    saveOv(target, changed, res.value, why.value.trim(), fields); d.close();
+  };
+  document.body.append(d); d.showModal();
+}
+function atReport(){
+  const [from, to] = drRange(), day = from === to ? from : from + ' to ' + to;
+  const list = atDone.filter(x => lkDay(x.createdMs) >= from && lkDay(x.createdMs) <= to).sort((a,b) => a.createdMs - b.createdMs).map(x => ({...x, pips:atResultPips(x)}));
+  const profit = list.reduce((a,x) => a + Math.max(x.pips, 0), 0), loss = list.reduce((a,x) => a + Math.min(x.pips, 0), 0);
+  const wins = list.filter(x => x.pips > 0).length, sls = list.filter(x => x.status === 'sl' && x.pips <= 0).length;
+  const stats = [['Net pips', atSign(profit + loss)], ['Trades', wins + sls + list.filter(x => x.status === 'be').length], ['TP wins', wins], ['SL hit', sls],
+    ['BE only', list.filter(x => x.status === 'be').length], ['Profit pips', atSign(profit)], ['Loss pips', atSign(loss)], ['Win rate', wins + sls ? Math.round(wins / (wins + sls) * 100) + '%' : '—']];
+  return {day, list, stats};
+}
+function rReport(){
+  const r = atReport();
+  $('drStats').replaceChildren(...r.stats.map(([k, v]) => h('div','card', h('div','muted small', k), h('h2','', String(v)))));
+  $('drList').replaceChildren(...(r.list.length ? r.list.map(x => h('div','row', h('span','', x.pair + ' ' + (x.dir > 0 ? 'BUY' : 'SELL') + ' · ' + (atName[x.status] || x.status), h('div','muted small', fT(x.createdMs))),
+    h('b', x.pips > 0 ? 'up' : x.pips < 0 ? 'dn' : '', atSign(x.pips) + ' pips'))) : [h('div','empty','No finished trades in this period.')]));
+  $('drPng').disabled = $('drCsv').disabled = !r.list.length;
+}
+function atDownload(href, name){ const a = h('a'); a.href = href; a.download = name; document.body.append(a); a.click(); a.remove(); }
+$('drFrom').onchange = $('drTo').onchange = () => { drPreset = ''; $('drSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed','false')); rReport(); };
+$('drCsv').onclick = () => {
+  const r = atReport(), rows = [['date','pair','direction','result','entry','pips'], ...r.list.map(x => [lkDay(x.createdMs), x.pair, x.dir > 0 ? 'BUY' : 'SELL', atName[x.status] || x.status, x.entry, x.pips]), [], ...r.stats];
+  const url = URL.createObjectURL(new Blob(['\ufeff' + rows.map(l => l.join(',')).join('\n')], {type:'text/csv'}));
+  atDownload(url, 'md-report-' + r.day.replace(/ /g,'-') + '.csv'); setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('drPng').onclick = () => {
+  const r = atReport(), c = document.createElement('canvas'); c.width = 1080; c.height = 560 + r.list.length * 56;
+  const g = c.getContext('2d'), tone = v => v > 0 ? '#15803d' : v < 0 ? '#dc2626' : '#111827';
+  const text = (s, x, y, size, color, align, weight) => { g.font = (weight || 500) + ' ' + size + 'px system-ui, sans-serif'; g.fillStyle = color || '#111827'; g.textAlign = align || 'left'; g.fillText(s, x, y); };
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  text('MD AUTO ANALYZER', 60, 80, 36, '#111827', 'left', 700);
+  text('P&L report · ' + r.day, 60, 122, 26, '#6b7280');
+  const net = r.list.reduce((a,x) => a + x.pips, 0);
+  text(atSign(net) + ' pips', 60, 230, 84, tone(net), 'left', 800);
+  r.stats.slice(1).forEach(([k, v], i) => { const x = 60 + (i % 4) * 250, y = 295 + Math.floor(i / 4) * 90; text(k, x, y, 22, '#6b7280'); text(String(v), x, y + 40, 34, '#111827', 'left', 700); });
+  r.list.forEach((x, i) => { const y = 510 + i * 56;
+    g.fillStyle = '#e5e7eb'; g.fillRect(60, y - 38, 960, 1);
+    text(x.pair + ' ' + (x.dir > 0 ? 'BUY' : 'SELL'), 60, y, 26, '#111827', 'left', 700);
+    text((atName[x.status] || x.status) + (r.day.includes(' to ') ? ' · ' + lkDay(x.createdMs).slice(5) : ''), 440, y, 26);
+    text(atSign(x.pips) + ' pips', 1020, y, 26, tone(x.pips), 'right', 700);
+  });
+  atDownload(c.toDataURL('image/png'), 'md-report-' + r.day.replace(/ /g,'-') + '.png');
+};
+function rAuto(){
+  const run = atRunning();
+  $('atRun').replaceChildren(...(run.length ? run.map(d => {
+    const last = (d.mods || []).slice(-1)[0] || {};
+    const inp = v => { const i = h('input'); i.inputMode = 'decimal'; i.value = v || ''; return i; };
+    const stop = inp(d.stop), tp1 = inp(d.tp1), tp2 = inp(d.tp2), hold = h('input'); hold.type = 'checkbox'; hold.checked = !!last.hold;
+    const key = d.id + d.createdMs, draft = atDrafts[key];
+    if(draft){ stop.value = draft.stop; tp1.value = draft.tp1; tp2.value = draft.tp2; hold.checked = draft.hold; }
+    const keep = () => atDrafts[key] = {stop:stop.value, tp1:tp1.value, tp2:tp2.value, hold:hold.checked};
+    stop.oninput = () => { hold.checked = true; keep(); };   // your own stop must not be overwritten by auto break-even
+    tp1.oninput = tp2.oninput = hold.onchange = keep;
+    const get = be => ({stop:num(stop.value), tp1:num(tp1.value), tp2:num(tp2.value), hold:be ? false : hold.checked, be});
+    const save = h('button','btn primary','Save changes'), be = h('button','btn', atBeOn(d) ? 'Turn break-even off' : 'Move SL to break-even'); be.id = 'atbtn-' + d.id; save.type = be.type = 'button';
+    save.onclick = () => atSave(d, get(false));
+    be.onclick = () => {
+      if(!atBeOn(d)) return confirm('Move the stop loss to entry ' + d.entry + '?') && atSave(d, get(true));
+      const back = [...(d.mods || [])].reverse().find(m => (d.entry - m.stop) * d.dir > 0)?.stop || d.orig?.stop || d.stop;
+      if(confirm('Turn break-even off? The stop loss goes back to ' + back + ' for members.')) atSave(d, {stop:back, tp1:d.tp1, tp2:d.tp2, hold:true, be:false});
+    };
+    const badge = h('div','at-badge'); badge.id = 'atb-' + d.id;
+    const holdRow = h('label','at-hold', hold, 'Hold: do not move to break-even automatically');
+    const price = h('div','muted small'); price.id = 'atp-' + d.id;
+    return h('div','card', h('h3','', (d.pair || d.id) + ' ' + (d.dir > 0 ? 'BUY' : 'SELL') + ' @ ' + d.entry + ' · ' + d.tf),
+      h('div','muted small', fT(d.createdMs) + (d.orig ? ' · first SL ' + d.orig.stop : '') + (last.be ? ' · SL at break-even' : last.hold ? ' · HOLD (auto BE off)' : '')), price, badge,
+      h('div','at-grid', h('label','','Stop loss', stop), h('label','','TP1', tp1), h('label','','TP2', tp2)),
+      holdRow, h('div','at-act', save, be));
+  }) : [h('div','empty','No running auto trades.')]));
+  const all = [], seen = new Set();
+  autoDocs.forEach(d => [...(d.history || []), ...(d.done ? [d] : [])].forEach(x => {
+    const k = d.id + x.createdMs; if(!seen.has(k)){ seen.add(k); all.push({...x, pid:x.pid || d.id, pair:x.pair || d.id}); } }));
+  const done = all.filter(x => !overrides[atKey(x)]?.removed).map(atFix), gone = all.filter(x => overrides[atKey(x)]?.removed).map(atFix);
+  atDone = done; rReport();
+  done.sort((a,b) => b.createdMs - a.createdMs);
+  const re = {all:/./, tp:/^tp/, be:/^be$/, sl:/^sl$/, missed:/missed/};
+  $('atStats').replaceChildren(...[['Running', run.length], ['TP hit', re.tp], ['BE hit', re.be], ['SL hit', re.sl]].map(([k, v]) =>
+    h('div','card', h('div','muted small', k), h('h2','', String(v instanceof RegExp ? done.filter(x => v.test(x.status)).length : v)))));
+  const shown = done.filter(x => re[atFilter].test(x.status));
+  const doneRow = (x, removed) => {
+    const p = atResultPips(x), row = h('div','row', h('span','', x.pair + ' ' + (x.dir > 0 ? 'BUY' : 'SELL') + ' · ' + (atName[x.status] || x.status) + (p ? ' · ' + atSign(p) + ' pips' : '') + ' · ' + fT(x.createdMs),
+      h('div','muted small', 'Entry ' + x.entry + ' · SL ' + x.stop + ' · TP1 ' + x.tp1 + ' · TP2 ' + (x.tp2 || '—'))));
+    if(x.note) row.firstChild.append(h('div','small', h('span','pill warn','Edited'), ' ' + x.note));
+    const acts = h('div','top'); acts.style.flexShrink = '0';
+    if(!removed){ const e = h('button','btn','Edit'); e.type = 'button'; e.onclick = () => atEdit(x); acts.append(e); }
+    const b = h('button','btn' + (removed ? '' : ' danger'), removed ? 'Restore' : 'Remove'); b.type = 'button'; b.onclick = () => atRemove(x, !removed); acts.append(b);
+    row.append(acts);
+    return row;
+  };
+  $('atDone').replaceChildren(...(shown.length ? shown.map(x => doneRow(x, false)) : [h('div','empty','No finished auto trades here yet.')]),
+    ...(gone.length ? [h('details','', h('summary','', 'Removed (' + gone.length + ')'), gone.map(x => doneRow(x, true)))] : []));
+  atPips();
+}
+setInterval(atTick, 3000);
+
+/* ---------- admin team (who may record replay videos) ---------- */
+let team = [];
+function rTeam(){
+  const row = (u, btn) => h('tr','', h('td','', u.name || '—'), h('td','', u.email || u.id), h('td','', btn));
+  const btn = (text, cls, fn) => { const b = h('button','btn sm ' + cls, text); b.type = 'button'; b.onclick = fn; return b; };
+  $('teamBody').replaceChildren(...(team.length ? team.map(m => row(m, btn('Remove','danger', () => confirm('Remove ' + (m.email || m.id) + ' from the team?') && deleteDoc(doc(db,'recorders',m.id)).catch(fail))))
+    : [h('tr','', h('td','muted','No team members yet.'))]));
+  const q = $('teamQ').value.trim().toLowerCase();
+  const found = q ? users.filter(u => !team.some(m => m.id === u.id) && ((u.name || '') + ' ' + (u.email || '')).toLowerCase().includes(q)).slice(0, 10) : [];
+  $('teamFind').replaceChildren(...found.map(u => row(u, btn('Add to team','blue', () =>
+    setDoc(doc(db,'recorders',u.id), {name:u.name || '', email:u.email || '', addedAt:serverTimestamp(), addedBy:admin.email || admin.uid}).then(() => toast('Added to the team'), fail)))));
+}
+$('teamQ').addEventListener('input', rTeam);
+
 function start(){
   const L = (q, fn) => unsubs.push(onSnapshot(q, fn, e => toast('Listener error: ' + (e.code || e.message))));
   L(query(collection(db,'signals'), orderBy('createdAt','desc'), limit(200)), s => { signals = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rSig(); rOv(); rRes(); });
@@ -517,8 +819,9 @@ function start(){
     users.sort((a,b) => ms(b.lastLoginAt) - ms(a.lastLoginAt)); expire(); rVip(); rMem(); rPick(); rNot(); rLead(); rBal(); rOv(); });
   L(query(collection(db,'notifications'), orderBy('createdAt','desc'), limit(100)), s => { notifs = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rNot(); });
   L(query(collection(db,'payments'), orderBy('createdAt','desc'), limit(1000)), s => { pays = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rPay(); rOv(); });
-  L(collection(db,'autoSignals'), s => { autoDocs = s.docs.map(d => ({...d.data(), id:d.id})); rRes(); });
-  L(collection(db,'resultOverrides'), s => { overrides = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); rEdit(); });
+  L(collection(db,'autoSignals'), s => { autoDocs = s.docs.map(d => ({...d.data(), id:d.id})); rRes(); rAuto(); });
+  L(collection(db,'resultOverrides'), s => { overrides = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); rEdit(); rAuto(); });
+  L(collection(db,'recorders'), s => { team = s.docs.map(d => ({...d.data(), id:d.id})); rTeam(); });
   L(collection(db,'voids'), s => { voids = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); rRes(); });
   klDirty = false; L(collection(db,'keyLevels'), s => { klDocs = Object.fromEntries(s.docs.map(d => [d.id, d.data({serverTimestamps:'estimate'})])); klExpire(); if(!klDirty) klLoad(); });
   const klT = setInterval(klExpire, 60000); unsubs.push(() => clearInterval(klT));
@@ -651,10 +954,17 @@ async function tgSend(id, type, signal, replyTo, changed){
 }
 
 /* ---------- result notifications (TP / SL / BE are marked by the admin) ---------- */
+/* BE after a TP was reached is reported as that TP, with its pips */
+const shownStatus = (status, s) => { const n = status === 'BE Hit' ? tpHit(status, s) : 0; return n ? 'TP' + n + ' Hit' : status; };
+function tpGain(s, n){
+  const id = String(s.pair || '').toUpperCase().replace(/[^A-Z]/g,''), pid = id === 'GOLD' ? 'XAUUSD' : id, tp = num(s['tp' + n]) || num(s.tp1);
+  return n && tp && num(s.entry) ? '+' + (Math.abs(tp - num(s.entry)) / atPipOf(pid)).toFixed(1) + ' pips' : '';
+}
 async function notifyResult(s, status){
   if(!/^(TP|SL|BE)/.test(status)) return;
   const uids = users.filter(u => vipState(u) === 'active').map(u => u.id); if(!uids.length) return;
-  try{ await addDoc(collection(db,'notifications'), {title:status + ' · ' + s.pair + ' ' + s.direction, message:s.pair + ' ' + s.direction + ' signal (entry ' + s.entry + '): ' + status + '.',
+  const shown = shownStatus(status, s), gain = shown !== status ? tpGain(s, tpHit(status, s)) : '';
+  try{ await addDoc(collection(db,'notifications'), {title:shown + ' · ' + s.pair + ' ' + s.direction, message:s.pair + ' ' + s.direction + ' signal (entry ' + s.entry + '): ' + shown + (gain ? ' (' + gain + ')' : '') + '.',
     targetMode:'selected_vip', targetUids:uids, createdAt:serverTimestamp(), createdBy:admin.email || admin.uid, readBy:[]}); }
   catch(e){ toast('Notification not sent: ' + (e.code || e.message)); }
 }
@@ -686,9 +996,9 @@ sf.onsubmit = async e => { e.preventDefault();
       const old = signals.find(x => x.id === editId) || {}, changed = Object.keys(ELBL).filter(k => String(d[k] ?? '') !== String(old[k] ?? ''));
       if(!changed.length){ toast('No changes to save.'); resetSf(); return; }
       await updateDoc(doc(db,'signals',editId), {...d, tpHit:tpHit(d.status, old), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:changed.map(k => k === 'status' ? stKind(old.status, d.status) : k), ...(changed.some(k => !['status','note','timeframe'].includes(k)) ? {levelsAt:serverTimestamp()} : {}), ...(changed.includes('status') && d.status === 'Active' ? {auto:false} : {}), editCount:increment(1)});
-      if(changed.includes('status')) notifyResult(d, d.status);
+      if(changed.includes('status')) notifyResult({...d, tpHit:tpHit(d.status, old)}, d.status);
       toast('Signal Edit published, live for all users (' + changed.map(k => ELBL[k]).join(', ') + ').');
-      if(toTg) tgSend(editId, 'edit', d, old.tgMessageId, changed.map(k => ELBL[k]).join(', '));
+      if(toTg) tgSend(editId, 'edit', {...d, status:shownStatus(d.status, {...d, tpHit:tpHit(d.status, old)})}, old.tgMessageId, changed.map(k => ELBL[k]).join(', '));
     }
     else{ const ref = await addDoc(collection(db,'signals'), {...d, tpHit:tpHit(d.status), published:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:admin.email || admin.uid}); toast('Signal published.');
       if(toTg) tgSend(ref.id, 'new', d); }
@@ -699,7 +1009,7 @@ function rSig(){
   $('sigCount').textContent = signals.length + ' total · ' + signals.filter(s => s.status === 'Active').length + ' active';
   $('sigList').replaceChildren(...(signals.length ? signals.map(s => {
     const st = h('select'); st.setAttribute('aria-label','Status'); STATUSES.forEach(x => st.add(new Option(x))); st.value = STATUSES.includes(s.status) ? s.status : 'Active';
-    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, tpHit:tpHit(st.value, s), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:[stKind(s.status, st.value)], editCount:increment(1), ...(st.value === 'Active' ? {auto:false} : {})}).then(() => { toast('Status set to ' + st.value + '.'); notifyResult(s, st.value); tgSend(s.id, 'status', {...s, status:st.value}, s.tgMessageId); }, fail);
+    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, tpHit:tpHit(st.value, s), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:[stKind(s.status, st.value)], editCount:increment(1), ...(st.value === 'Active' ? {auto:false} : {})}).then(() => { toast('Status set to ' + st.value + '.'); notifyResult(s, st.value); tgSend(s.id, 'status', {...s, status:shownStatus(st.value, s)}, s.tgMessageId); }, fail);
     const edit = h('button','btn sm','Edit'), del = h('button','btn sm danger','Delete');
     edit.onclick = () => { const f = sf.elements; editId = s.id; f.pair.value = s.pair || ''; f.direction.value = s.direction; f.timeframe.value = s.timeframe; f.status.value = st.value;
       f.entry.value = s.entry || ''; f.stopLoss.value = s.stopLoss || ''; f.tp1.value = s.tp1 || ''; f.tp2.value = s.tp2 || ''; f.tp3.value = s.tp3 || ''; f.tp4.value = s.tp4 || ''; f.note.value = s.note || '';
@@ -708,7 +1018,7 @@ function rSig(){
     const tg = h('button','btn sm', s.tgMessageId ? 'Resend to Telegram' : 'Send to Telegram');
     tg.onclick = () => confirm('Send the ' + s.pair + ' ' + s.direction + ' signal to the Telegram group?') && tgSend(s.id, 'new', s);
     const lv = (k, v) => h('div','', h('span','',k), v ? String(v) : '—');
-    return h('article','card sig ' + s.direction, h('div','top', h('b','',s.pair), h('span','dir ' + s.direction, s.direction), h('span','pill none',s.timeframe), h('span','sp'), st),
+    return h('article','card sig ' + s.direction, h('div','top', h('b','',s.pair), h('span','dir ' + s.direction, s.direction), h('span','pill none',s.timeframe), shownStatus(s.status, s) !== s.status ? h('span','pill tp', shownStatus(s.status, s) + ' · ' + tpGain(s, tpHit(s.status, s))) : '', h('span','sp'), st),
       h('div','lv', lv('Entry',s.entry), lv('Stop loss',s.stopLoss), lv('TP1',s.tp1), s.tp2 ? lv('TP2',s.tp2) : '', s.tp3 ? lv('TP3',s.tp3) : '', s.tp4 ? lv('TP4',s.tp4) : ''),
       s.note ? h('p','muted',s.note) : '', h('div','top', h('span','muted small','Published ' + fT(ms(s.createdAt)) + ' · Updated ' + fT(ms(s.updatedAt)) + (s.editCount ? ' · Edited ' + s.editCount + '×' : '')), h('span','sp'), tg, edit, del));
   }) : [h('div','empty','No signals yet. Publish the first one above.')]));
@@ -1171,6 +1481,10 @@ service cloud.firestore { match /databases/{db}/documents {
       || (resource.data.done == false && resource.data.createdMs < request.time.toMillis() - 168 * 3600000
           && addsRecord('expired', d.createdMs)));
   }
+  match /recorders/{uid} {
+    allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+    allow list, create, update, delete: if isAdmin();
+  }
   match /voids/{id} {
     allow read: if signedIn();
     allow create, update: if isAdmin();
@@ -1185,7 +1499,10 @@ service cloud.firestore { match /databases/{db}/documents {
   match /autoSignals/{pid} {
     allow read: if signedIn();
     allow create: if signedIn() && canTrade() && newSignal(pid) && request.resource.data.history.size() == 0;
-    allow update: if signedIn() && canTrade() && (closesSignal() || replacesSignal(pid));
+    allow update: if (signedIn() && canTrade() && (closesSignal() || replacesSignal(pid)))
+      || (isAdmin() && resource.data.done == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stop','tp1','tp2','orig','mods'])
+          && request.resource.data.stop is number && request.resource.data.tp1 is number && request.resource.data.tp2 is number);
     allow delete: if isAdmin();
   }
 }}`;
