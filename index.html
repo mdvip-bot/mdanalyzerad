@@ -196,6 +196,8 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
       <button role="tab" data-t="signals" aria-selected="false">📈 Signals</button>
       <button role="tab" data-t="levels" aria-selected="false">🎯 Daily Key Levels</button>
       <button role="tab" data-t="leaders" aria-selected="false">🏆 Profit Leaderboard</button>
+      <button role="tab" data-t="results" aria-selected="false">📊 Results</button>
+      <button role="tab" data-t="resEdit" aria-selected="false">✏️ Edit Results</button>
       <button role="tab" data-t="balances" aria-selected="false">💰 Balances</button>
       <button role="tab" data-t="vip" aria-selected="false">⭐ VIP Members</button>
       <button role="tab" data-t="packages" aria-selected="false">📦 VIP Packages</button>
@@ -270,6 +272,19 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
         <div class="card tw" style="padding:0"><table><thead><tr><th>Rank</th><th>Member</th><th>Net P&amp;L</th><th>Profit / loss days</th><th>Last check-in</th><th></th></tr></thead><tbody id="lbBody"></tbody></table></div>
         <details class="card" id="lbMissBox"><summary id="lbMissSum"></summary><p class="muted small" id="lbMiss" style="margin-top:8px"></p></details>
         <p class="muted small">Figures are typed in by members and are not verified against a broker account.</p>
+      </section>
+
+      <!-- ============ RESULTS ============ -->
+      <section id="t-results" hidden>
+        <h2>Results</h2><p>Mark a wrong result as Invalid. It is not counted, and members see the label and your reason.</p>
+        <div class="card" id="rvList"></div>
+      </section>
+
+      <!-- ============ EDIT RESULTS ============ -->
+      <section id="t-resEdit" hidden>
+        <h2>Edit Results</h2><p>Correct a wrong result or mark it as under review. Members see the original, the change and your reason.</p>
+        <input type="search" id="reQ" placeholder="Search pair, source or status" aria-label="Search results">
+        <div class="card" id="reList"></div>
       </section>
 
       <!-- ============ BALANCES ============ -->
@@ -407,7 +422,7 @@ onAuthStateChanged(auth, u => {
 });
 
 /* ---------- tabs ---------- */
-const TABS = ['overview','signals','levels','leaders','balances','vip','packages','members','notifs','payments'];
+const TABS = ['resEdit','results','overview','signals','levels','leaders','balances','vip','packages','members','notifs','payments'];
 function showTab(t){
   document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.t === t));
   TABS.forEach(n => $('t-' + n).hidden = n !== t);
@@ -418,9 +433,80 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-go]'
 const seg = (id, set) => $(id).onclick = e => { const b = e.target.closest('[data-f]'); if(!b) return;
   $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); set(b.dataset.f); };
 
+let autoDocs = [], voids = {}, overrides = {}, finished = [];
+const OV = ['tp','tp1','tp2','tp3','tp4','be','sl','missed','review'];
+const ovName = v => v === 'review' ? 'Under review' : v.toUpperCase();
+const OVF = ['pair','direction','timeframe','entry','stopLoss','tp1','tp2','tp3','tp4'];
+const sigVal = (s, k) => String(s?.[k] ?? '');
+function editDetails(x){
+  const s = signals.find(z => z.id === x.key); if(!s) return;
+  const o = overrides[x.key], cur = o?.active ? o.fields || {} : {};
+  const inputs = OVF.map(k => { const i = h('input'); i.value = cur[k] ?? sigVal(s, k); i.dataset.k = k; return i; });
+  const why = h('input'); why.placeholder = 'Members will see this';
+  const save = h('button','btn primary','Save'), close = h('button','btn','Cancel'); save.type = close.type = 'button';
+  const d = h('dialog','card', h('h2','','Edit details'), inputs.map(i => h('label','', ELBL[i.dataset.k] || i.dataset.k, i)), h('label','','Reason', why), save, close);
+  d.onclose = () => d.remove(); close.onclick = () => d.close();
+  save.onclick = () => {
+    const fields = {}; inputs.forEach(i => { const v = i.value.trim(); if(v && v !== sigVal(s, i.dataset.k)) fields[i.dataset.k] = v; });
+    if(!why.value.trim()) return toast('Type a reason.');
+    saveOv(x, true, o?.active ? o.status : 'same', why.value.trim(), fields); d.close();
+  };
+  document.body.append(d); d.showModal();
+}
+async function saveOv(x, active, status, reason, fields){
+  if(!fields) fields = overrides[x.key]?.active ? overrides[x.key].fields || {} : {};
+  const by = admin.email || admin.uid;
+  const data = {active, status, fields, reason, original:String(x.st), by, updatedAt:serverTimestamp(), log:arrayUnion({active, status, fields, reason, by, at:Date.now()})};
+  try{ await setDoc(doc(db,'resultOverrides',x.key), data, {mergeFields:Object.keys(data)}); toast('Saved'); }
+  catch(e){ toast('Not saved: ' + (e.code || e.message)); }
+}
+function rEdit(){
+  const q = $('reQ').value.trim().toLowerCase();
+  const list = finished.filter(x => (x.src + ' ' + x.pair + ' ' + x.dir + ' ' + x.st).toLowerCase().includes(q));
+  $('reList').replaceChildren(...(list.length ? list.map(x => {
+    const o = overrides[x.key], on = !!o?.active;
+    const sel = h('select'); sel.setAttribute('aria-label','Corrected result');
+    sel.add(new Option('Change to…','')); OV.forEach(v => sel.add(new Option(ovName(v), v)));
+    sel.onchange = () => {
+      const v = sel.value; sel.value = ''; if(!v) return;
+      const reason = (prompt('Reason for "' + ovName(v) + '"? Members will see this.') || '').trim();
+      if(reason) saveOv(x, true, v, reason);
+    };
+    const clr = h('button','btn','Clear'); clr.type = 'button'; clr.hidden = !on;
+    clr.onclick = () => confirm('Return to the original result?') && saveOv(x, false, o.status, o.reason);
+    const s = signals.find(z => z.id === x.key), f = on ? o.fields || {} : {};
+    const info = OVF.slice(2).map(k => (ELBL[k] || k) + ' ' + (f[k] ?? (sigVal(s, k) || '—'))).join(' · ');
+    const ed = h('button','btn','Edit details'); ed.type = 'button'; ed.onclick = () => editDetails(x);
+    return h('div','row', h('span','', x.pair + ' ' + x.dir + ' · ' + x.st + ' · ' + fT(x.at) + (on ? ' → ' + (o.status === 'same' ? 'Details corrected' : ovName(o.status)) + ': ' + o.reason : ''), h('div','muted small', info)), ed, sel, clr);
+  }) : [h('div','empty','No finished results match.')]));
+}
+$('reQ').oninput = () => rEdit();
+function rRes(){
+  const items = signals.filter(s => s.status !== 'Active').map(s => ({key:s.id, pair:s.pair, dir:s.direction, st:s.status, at:ms(s.createdAt), src:'Admin'}));
+  const seen = new Set();
+  autoDocs.forEach(d => [...(d.history || []), ...(d.status === 'active' ? [] : [d])].forEach(x => {
+    const key = d.id + '_' + x.createdMs; if(seen.has(key)) return; seen.add(key);
+    items.push({key, pair:x.pair || d.id, dir:x.dir > 0 ? 'BUY' : 'SELL', st:x.status, at:x.createdMs, src:'Auto'});
+  }));
+  items.splice(0, items.length, ...items.filter(x => x.src === 'Admin'));   // team signals only
+  items.sort((p, q) => q.at - p.at);
+  finished = items; rEdit();
+  $('rvList').replaceChildren(...(items.length ? items.map(x => {
+    const v = voids[x.key], off = !!v?.active;
+    const b = h('button','btn', off ? 'Restore' : 'Mark invalid'); b.type = 'button';
+    b.onclick = async () => {
+      const reason = off ? v.reason : (prompt('Why is this result wrong? Members will see this.') || '').trim();
+      if(!reason) return;
+      try{ await setDoc(doc(db,'voids',x.key), {active:!off, reason, log:arrayUnion({active:!off, reason, by:admin.email || admin.uid, at:Date.now()})}, {merge:true}); }
+      catch(e){ toast('Not saved: ' + (e.code || e.message)); }
+    };
+    return h('div','row', h('span','', x.src + ' · ' + x.pair + ' ' + x.dir + ' · ' + x.st + ' · ' + fT(x.at) + (off ? ' · INVALID: ' + v.reason : '')), b);
+  }) : [h('div','empty','No finished results yet.')]));
+}
+
 function start(){
   const L = (q, fn) => unsubs.push(onSnapshot(q, fn, e => toast('Listener error: ' + (e.code || e.message))));
-  L(query(collection(db,'signals'), orderBy('createdAt','desc'), limit(200)), s => { signals = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rSig(); rOv(); });
+  L(query(collection(db,'signals'), orderBy('createdAt','desc'), limit(200)), s => { signals = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rSig(); rOv(); rRes(); });
   L(collection(db,'packages'), s => {
     const list = s.docs.filter(d => d.id !== '_settings');
     $('cpShow').checked = !!s.docs.find(d => d.id === '_settings')?.data().showCoupon;
@@ -431,6 +517,9 @@ function start(){
     users.sort((a,b) => ms(b.lastLoginAt) - ms(a.lastLoginAt)); expire(); rVip(); rMem(); rPick(); rNot(); rLead(); rBal(); rOv(); });
   L(query(collection(db,'notifications'), orderBy('createdAt','desc'), limit(100)), s => { notifs = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rNot(); });
   L(query(collection(db,'payments'), orderBy('createdAt','desc'), limit(1000)), s => { pays = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rPay(); rOv(); });
+  L(collection(db,'autoSignals'), s => { autoDocs = s.docs.map(d => ({...d.data(), id:d.id})); rRes(); });
+  L(collection(db,'resultOverrides'), s => { overrides = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); rEdit(); });
+  L(collection(db,'voids'), s => { voids = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); rRes(); });
   klDirty = false; L(collection(db,'keyLevels'), s => { klDocs = Object.fromEntries(s.docs.map(d => [d.id, d.data({serverTimestamps:'estimate'})])); klExpire(); if(!klDirty) klLoad(); });
   const klT = setInterval(klExpire, 60000); unsubs.push(() => clearInterval(klT));
   expT = setInterval(() => { expire(); rVip(); rMem(); rPick(); rLead(); rOv(); }, 30000);
@@ -561,9 +650,19 @@ async function tgSend(id, type, signal, replyTo, changed){
   }catch(e){ toast('Telegram failed: ' + (e.code || e.message)); }
 }
 
+/* ---------- result notifications (TP / SL / BE are marked by the admin) ---------- */
+async function notifyResult(s, status){
+  if(!/^(TP|SL|BE)/.test(status)) return;
+  const uids = users.filter(u => vipState(u) === 'active').map(u => u.id); if(!uids.length) return;
+  try{ await addDoc(collection(db,'notifications'), {title:status + ' · ' + s.pair + ' ' + s.direction, message:s.pair + ' ' + s.direction + ' signal (entry ' + s.entry + '): ' + status + '.',
+    targetMode:'selected_vip', targetUids:uids, createdAt:serverTimestamp(), createdBy:admin.email || admin.uid, readBy:[]}); }
+  catch(e){ toast('Notification not sent: ' + (e.code || e.message)); }
+}
 /* ================= 1. SIGNALS ================= */
 // highest TP reached, kept when the status later becomes BE Hit / SL Hit / Closed
 const tpNum = st => +(/^TP(\d)/.exec(st || '')?.[1] || 0);
+// 'status' = normal progress of an open signal; 'result' = a finished result was rewritten (members see "Edited")
+const stKind = (from, to) => from === 'Active' || (tpNum(from) && (/^(SL|BE)/.test(to) || tpNum(to) > tpNum(from))) ? 'status' : 'result';
 const tpHit = (st, old = {}) => st === 'Active' ? 0 : tpNum(st) || old.tpHit || tpNum(old.status);
 let editId = '';
 const sf = $('sf');
@@ -586,7 +685,8 @@ sf.onsubmit = async e => { e.preventDefault();
     if(editId){
       const old = signals.find(x => x.id === editId) || {}, changed = Object.keys(ELBL).filter(k => String(d[k] ?? '') !== String(old[k] ?? ''));
       if(!changed.length){ toast('No changes to save.'); resetSf(); return; }
-      await updateDoc(doc(db,'signals',editId), {...d, tpHit:tpHit(d.status, old), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:changed, editCount:increment(1)});
+      await updateDoc(doc(db,'signals',editId), {...d, tpHit:tpHit(d.status, old), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:changed.map(k => k === 'status' ? stKind(old.status, d.status) : k), ...(changed.some(k => !['status','note','timeframe'].includes(k)) ? {levelsAt:serverTimestamp()} : {}), ...(changed.includes('status') && d.status === 'Active' ? {auto:false} : {}), editCount:increment(1)});
+      if(changed.includes('status')) notifyResult(d, d.status);
       toast('Signal Edit published, live for all users (' + changed.map(k => ELBL[k]).join(', ') + ').');
       if(toTg) tgSend(editId, 'edit', d, old.tgMessageId, changed.map(k => ELBL[k]).join(', '));
     }
@@ -599,7 +699,7 @@ function rSig(){
   $('sigCount').textContent = signals.length + ' total · ' + signals.filter(s => s.status === 'Active').length + ' active';
   $('sigList').replaceChildren(...(signals.length ? signals.map(s => {
     const st = h('select'); st.setAttribute('aria-label','Status'); STATUSES.forEach(x => st.add(new Option(x))); st.value = STATUSES.includes(s.status) ? s.status : 'Active';
-    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, tpHit:tpHit(st.value, s), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:['status'], editCount:increment(1)}).then(() => { toast('Status set to ' + st.value + '.'); tgSend(s.id, 'status', {...s, status:st.value}, s.tgMessageId); }, fail);
+    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, tpHit:tpHit(st.value, s), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:[stKind(s.status, st.value)], editCount:increment(1), ...(st.value === 'Active' ? {auto:false} : {})}).then(() => { toast('Status set to ' + st.value + '.'); notifyResult(s, st.value); tgSend(s.id, 'status', {...s, status:st.value}, s.tgMessageId); }, fail);
     const edit = h('button','btn sm','Edit'), del = h('button','btn sm danger','Delete');
     edit.onclick = () => { const f = sf.elements; editId = s.id; f.pair.value = s.pair || ''; f.direction.value = s.direction; f.timeframe.value = s.timeframe; f.status.value = st.value;
       f.entry.value = s.entry || ''; f.stopLoss.value = s.stopLoss || ''; f.tp1.value = s.tp1 || ''; f.tp2.value = s.tp2 || ''; f.tp3.value = s.tp3 || ''; f.tp4.value = s.tp4 || ''; f.note.value = s.note || '';
@@ -1070,6 +1170,17 @@ service cloud.firestore { match /databases/{db}/documents {
          (resource.data.done == true && d.history == resource.data.get('history', []))
       || (resource.data.done == false && resource.data.createdMs < request.time.toMillis() - 168 * 3600000
           && addsRecord('expired', d.createdMs)));
+  }
+  match /voids/{id} {
+    allow read: if signedIn();
+    allow create, update: if isAdmin();
+  }
+  match /resultOverrides/{key} {
+    allow read: if signedIn();
+    allow create, update: if isAdmin()
+      && request.resource.data.status in ['tp','tp1','tp2','tp3','tp4','be','sl','missed','review','same']
+      && request.resource.data.reason is string && request.resource.data.reason.size() > 0;
+    allow delete: if false;   // clearing sets active:false, so the history stays
   }
   match /autoSignals/{pid} {
     allow read: if signedIn();
