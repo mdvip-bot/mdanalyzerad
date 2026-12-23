@@ -943,7 +943,7 @@ function rBal(){
 
 /* ================= CREDITS ================= */
 async function resetCredits(list){
-  const v = prompt('Credits to give (' + list.length + ' member' + (list.length === 1 ? '' : 's') + '). Usage count is reset to 0.', '2'); if(v === null) return;
+  const v = prompt('Credits to give (' + list.length + ' member' + (list.length === 1 ? '' : 's') + '). Usage count is reset to 0.', '10'); if(v === null) return;
   const n = Math.max(0, Math.floor(Number(v))); if(!Number.isFinite(n)) return toast('Enter a number.');
   try{ await Promise.all(list.map(u => updateDoc(doc(db,'users',u.id), {credits:n, used:0}))); toast('Credits reset to ' + n + ' for ' + list.length + ' member' + (list.length === 1 ? '' : 's') + '.'); }catch(x){ fail(x); }
 }
@@ -1080,7 +1080,7 @@ service cloud.firestore { match /databases/{db}/documents {
       allow update, delete: if isAdmin();
     }
     allow read: if isAdmin() || request.auth.uid == uid;
-    allow create: if isAdmin() || (request.auth.uid == uid && request.resource.data.isVip != true && request.resource.data.credits <= 2
+    allow create: if isAdmin() || (request.auth.uid == uid && request.resource.data.isVip != true && request.resource.data.credits <= 10
       && request.resource.data.get('suspicious_activity', false) == false && request.resource.data.get('sharing_alerts', 0) == 0);
     allow update: if isAdmin()
       || (request.auth.uid == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(vipKeys())
