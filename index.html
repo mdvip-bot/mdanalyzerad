@@ -184,7 +184,7 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
   <div class="brand"><span>MD</span> AUTO ANALYZER<small>Admin</small></div>
   <p class="muted" id="gMsg">Sign in with an admin account to continue.</p>
   <form id="gForm"><input name="email" type="email" placeholder="Admin email" autocomplete="email" required><input name="pw" type="password" placeholder="Password" autocomplete="current-password" required>
-    <button class="btn primary">Sign in</button><button type="button" class="btn" id="gGoogle">Continue with Google</button></form>
+    <button class="btn primary">Sign in</button></form>
   <button class="btn" id="gOut" hidden style="margin-top:12px">Sign out</button>
   <p class="err small" id="gErr" role="alert"></p>
 </div></div>
@@ -377,7 +377,8 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
 <dialog id="vd"><form method="dialog" id="vf"><h2 id="vTitle">Add VIP</h2>
   <label>Member (pick a registered member, or type an email / UID)<input id="vWho" list="vUsers" autocomplete="off"></label><datalist id="vUsers"></datalist>
   <p class="muted small" style="margin:12px 0 6px" id="vBase">Expiry date</p>
-  <div class="seg" id="vDur"><button type="button" data-d="14">14 Days</button><button type="button" data-d="30">1 Month (30d)</button><button type="button" data-d="180">6 Months (180d)</button></div>
+  <div class="seg" id="vDur"><button type="button" data-d="14">14 Days</button><button type="button" data-d="30">1 Month (30d)</button><button type="button" data-d="180">6 Months (180d)</button><button type="button" data-d="life">Lifetime ($199)</button></div>
+  <p class="muted small" id="vPlanInfo" style="margin-top:8px"></p>
   <label style="margin-top:10px">Custom expiry (your local time)<input type="datetime-local" id="vUntil"></label>
   <div class="bar" style="margin:14px 0 0"><button class="btn blue" id="vSave">Save VIP</button><button class="btn" value="cancel">Cancel</button></div></form></dialog>
 <dialog id="pd"><h2 id="pdTitle"></h2><p class="muted small" id="pdSum"></p>
@@ -388,11 +389,11 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit,serverTimestamp,arrayUnion,increment,deleteField} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const ADMIN_EMAILS = ["mdanalyzerhtto@gmail.com"];
-const ADMIN_UIDS   = ["3BamPOOJCoW6KKvgv97laF6t4mI2"];
+const ADMIN_EMAILS = ["mdanalyzerhtto@gmail.com", "mdadminhtto@gmail.com"];
+const ADMIN_UIDS   = ["3BamPOOJCoW6KKvgv97laF6t4mI2", "CJzaeQwPTiUpH6pun6RNULMLVIx2"];
 
 const FIREBASE_CONFIG = {apiKey:"AIzaSyD1qdVVbnZaupb64g31GcouHNs1cA_6YG4",authDomain:"mdanalyzer-e7564.firebaseapp.com",projectId:"mdanalyzer-e7564",
   storageBucket:"mdanalyzer-e7564.firebasestorage.app",messagingSenderId:"104236654213",appId:"1:104236654213:web:81e754c12bc970db8a53ec",measurementId:"G-RWPPF5YPMS"};
@@ -442,7 +443,6 @@ let admin = null, unsubs = [], expT = null, users = [], signals = [], notifs = [
 const allowed = u => ADMIN_UIDS.includes(u.uid) || (u.emailVerified && ADMIN_EMAILS.map(e => e.toLowerCase()).includes((u.email || '').toLowerCase()));
 $('gForm').onsubmit = async e => { e.preventDefault(); $('gErr').textContent = '';
   try{ await signInWithEmailAndPassword(auth, e.target.email.value.trim(), e.target.pw.value); }catch(x){ $('gErr').textContent = 'Sign-in failed: ' + (x.code || x.message); } };
-$('gGoogle').onclick = async () => { try{ await signInWithPopup(auth, new GoogleAuthProvider()); }catch(x){ $('gErr').textContent = 'Sign-in failed: ' + (x.code || x.message); } };
 $('gOut').onclick = $('out').onclick = $('mOut').onclick = () => signOut(auth);
 onAuthStateChanged(auth, u => {
   unsubs.forEach(f => f()); unsubs = []; clearInterval(expT); admin = null;
@@ -1066,6 +1066,20 @@ function expire(){
       updateDoc(doc(db,'users',u.id), {isVip:false, vipStatus:'expired', vipHistory:arrayUnion({action:'expired', at:n, expiresAt:ex, by:'auto'})}).catch(e => { _done.delete(k); console.warn(e); }); } });
   vipRemind();
 }
+/* Add or remove days from an active VIP. The member's page listens to this record, so it changes there at once. */
+function adjustDays(id, days){
+  const u = users.find(x => x.id === id);
+  if(!u || vipState(u) !== 'active' || !ms(u.vipExpiresAt)) return toast('This member has no active VIP with an expiry date.');
+  if(!Number.isInteger(days) || !days || Math.abs(days) > 3650) return toast('Enter a whole number of days, for example 5 or -3.');
+  const n = Date.now(), until = ms(u.vipExpiresAt) + days*DAY, ends = until <= n;
+  if(ends && !confirm('This ends VIP now for ' + (u.email || u.id) + '. Continue?')) return;
+  const upd = {vipExpiresAt:ends ? n : until,
+    vipHistory:arrayUnion({action:(days > 0 ? '+' : '') + days + ' day(s)', at:n, expiresAt:ends ? n : until, by:admin.email || admin.uid})};
+  if(ends){ upd.isVip = false; upd.vipStatus = 'expired'; }
+  const full = ms(u.vipFullUntil);                                  // full-feature days never run past the new expiry
+  if(full && full > until) upd.vipFullUntil = ends ? deleteField() : until;
+  updateDoc(doc(db,'users',id), upd).then(() => toast(ends ? 'VIP ended.' : 'VIP now runs until ' + fT(until) + '.'), fail);
+}
 let vipF = 'all'; seg('vipSeg', f => { vipF = f; rVip(); });
 function rVip(){
   const list = users.filter(u => { const s = vipState(u); return s !== 'none' && (vipF === 'all' || (vipF === 'd1' || vipF === 'd2' ? ending(u) === vipF : vipF === 'active' ? s === 'active' : s !== 'active')); });
@@ -1073,34 +1087,48 @@ function rVip(){
     const s = vipState(u), ex = ms(u.vipExpiresAt), left = Math.ceil((ex - Date.now())/DAY);
     const acts = h('div','top');
     const b = (t, c, fn) => { const x = h('button','btn sm ' + c, t); x.onclick = fn; acts.append(x); };
-    if(s === 'active'){ if(ex) b('Extend','',() => openVip('extend', u.id)); b('Revoke VIP','danger',() => confirm('Revoke VIP for ' + (u.email || u.id) + '?') && updateDoc(doc(db,'users',u.id), {isVip:false, vipStatus:'revoked', vipHistory:arrayUnion({action:'revoked', at:Date.now(), by:admin.email || admin.uid})}).then(() => toast('VIP revoked.'), fail)); }
+    if(s === 'active'){
+      if(ex){ b('−1 day','',() => adjustDays(u.id, -1)); b('+1 day','',() => adjustDays(u.id, 1));
+        b('± Days','blue',() => { const v = prompt('Days to add for ' + (u.email || u.id) + ' (use a minus to reduce, e.g. -3)'); if(v !== null && v.trim()) adjustDays(u.id, Number(v)); }); }
+      b(ex ? 'Extend' : 'Change package','',() => openVip('extend', u.id)); b('Revoke VIP','danger',() => confirm('Revoke VIP for ' + (u.email || u.id) + '?') && updateDoc(doc(db,'users',u.id), {isVip:false, vipStatus:'revoked', vipHistory:arrayUnion({action:'revoked', at:Date.now(), by:admin.email || admin.uid})}).then(() => toast('VIP revoked.'), fail)); }
     else b('Reactivate VIP','blue',() => openVip('react', u.id));
     const hist = (u.vipHistory || []).slice().reverse();
     const det = hist.length ? h('details','', h('summary','', 'History (' + hist.length + ')'), ...hist.map(x => h('div','muted small', fT(x.at) + ' · ' + x.action + (x.expiresAt ? ' · until ' + fD(x.expiresAt) : '') + (x.by ? ' · ' + x.by : '')))) : '';
     const stage = ending(u);
-    return h('tr', stage === 'd1' ? 'end1' : stage === 'd2' ? 'end2' : '', h('td','', h('b','',u.name || '—'), h('div','muted small',u.email || ''), det), h('td','', pill(s, VLBL[s])), h('td','',fD(ms(u.vipStart))),
+    return h('tr', stage === 'd1' ? 'end1' : stage === 'd2' ? 'end2' : '', h('td','', h('b','',u.name || '—'), h('div','muted small',u.email || ''), det), h('td','', pill(s, VLBL[s]), s === 'active' ? h('div','muted small', u.vipPlan === 'basic' ? '14 day package' : 'Full features') : ''), h('td','',fD(ms(u.vipStart))),
       h('td','', fT(ex), s === 'active' ? h('div','muted small', ex ? left + ' day(s) left' : 'Lifetime') : ''), h('td','',acts));
   }) : [h('tr','', h('td','empty'))]));
   if(!list.length) $('vipBody').firstChild.firstChild.colSpan = 5, $('vipBody').firstChild.firstChild.textContent = 'No VIP members in this view.';
   lab($('vipBody'));
 }
-let dlg = {mode:'', id:''};
+let dlg = {mode:'', id:''}, vPick = '30';
+/* 14 day package = vipPlan 'basic' (no auto signal on the chart). Full days a member already has stay full until vipFullUntil. */
+const planFields = (basic, u, act) => {
+  if(!basic) return {vipPlan:'full', vipFullUntil:deleteField()};
+  const full = !act ? 0 : u.vipPlan === 'basic' ? ms(u.vipFullUntil) : ms(u.vipExpiresAt);
+  return {vipPlan:'basic', vipFullUntil:full > Date.now() ? full : deleteField()};
+};
+function pickPlan(d){ vPick = d;
+  $('vDur').querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === d));
+  $('vUntil').disabled = d === 'life';
+  $('vPlanInfo').textContent = d === '14' ? '14 day package: no auto signal, 2 analyses a day. The member analyzes, then taps “Put on chart”.' : 'All features, including the auto signal.'; }
 const baseTime = () => { const u = users.find(x => x.id === dlg.id) || users.find(x => (x.email || '').toLowerCase() === $('vWho').value.trim().toLowerCase() || x.id === $('vWho').value.trim());
   return dlg.mode === 'extend' && u && vipState(u) === 'active' ? Math.max(Date.now(), ms(u.vipExpiresAt)) : Date.now(); };
 function openVip(mode, id){ dlg = {mode, id}; const u = users.find(x => x.id === id);
   $('vTitle').textContent = {add:'Add VIP', react:'Reactivate VIP', extend:'Extend VIP'}[mode]; $('vWho').value = u ? (u.email || u.id) : ''; $('vWho').disabled = !!u;
   $('vBase').textContent = mode === 'extend' ? 'New expiry (quick buttons add time to the current expiry)' : 'VIP expiry date';
-  $('vUntil').value = toLocal(baseTime() + 30*DAY); $('vd').showModal(); }
-$('vDur').onclick = e => { const b = e.target.closest('[data-d]'); if(b) $('vUntil').value = toLocal(baseTime() + b.dataset.d*DAY); };
+  const life = mode === 'extend' && u && !ms(u.vipExpiresAt), d = life ? 'life' : mode === 'extend' && u?.vipPlan === 'basic' ? '14' : '30';
+  pickPlan(d); $('vUntil').value = life ? '' : toLocal(baseTime() + d*DAY); $('vd').showModal(); }
+$('vDur').onclick = e => { const b = e.target.closest('[data-d]'); if(!b) return; const d = b.dataset.d; pickPlan(d); $('vUntil').value = d === 'life' ? '' : toLocal(baseTime() + d*DAY); };
 $('vipAdd').onclick = () => openVip('add', '');
-$('vSave').onclick = async e => { e.preventDefault(); const q = $('vWho').value.trim(), n = Date.now(), until = new Date($('vUntil').value).getTime();
+$('vSave').onclick = async e => { e.preventDefault(); const q = $('vWho').value.trim(), n = Date.now(), life = vPick === 'life', until = life ? null : new Date($('vUntil').value).getTime();
   const u = users.find(x => x.id === dlg.id) || users.find(x => x.id === q || (x.email || '').toLowerCase() === q.toLowerCase());
-  if(!until || until <= n) return toast('Pick an expiry date in the future.');
+  if(!life && (!until || until <= n)) return toast('Pick an expiry date in the future.');
   if(!u && (!q || q.includes('@'))) return toast('No registered member has that email. Enter their UID instead.');
   const id = u ? u.id : q, wasActive = u && vipState(u) === 'active';
-  try{ await setDoc(doc(db,'users',id), {uid:id, isVip:true, vipStatus:'active', vipStart:dlg.mode === 'extend' && wasActive ? (ms(u.vipStart) || n) : n, vipExpiresAt:until,
-      vipHistory:arrayUnion({action:{add:'assigned', react:'reactivated', extend:'extended'}[dlg.mode], at:n, expiresAt:until, by:admin.email || admin.uid})}, {merge:true});
-    $('vd').close(); toast('VIP active until ' + fD(until) + '.'); }catch(x){ fail(x); } };
+  try{ await setDoc(doc(db,'users',id), {uid:id, isVip:true, vipStatus:'active', vipStart:dlg.mode === 'extend' && wasActive ? (ms(u.vipStart) || n) : n, vipExpiresAt:until, ...planFields(vPick === '14', u, dlg.mode === 'extend' && wasActive),
+      vipHistory:arrayUnion({plan:vPick, action:{add:'assigned', react:'reactivated', extend:'extended'}[dlg.mode], at:n, expiresAt:until, by:admin.email || admin.uid})}, {merge:true});
+    $('vd').close(); toast(life ? 'Lifetime VIP is active.' : 'VIP active until ' + fD(until) + '.'); }catch(x){ fail(x); } };
 
 /* ================= 3. MEMBERS ================= */
 let mF = 'all'; seg('mSeg', f => { mF = f; rMem(); }); $('mQ').oninput = () => rMem();
@@ -1294,7 +1322,7 @@ async function approvePay(p){
   if(!confirm((ok ? '' : '⚠️ This payment does NOT match the current packages. Check it carefully.\n\n')
     + 'Order ' + (p.orderId || p.id) + '\n' + 'Approve ' + p.planName + ' (' + p.currency + ' ' + p.amount + ') for ' + (p.name || p.email || p.uid) + '? VIP will run ' + end + '.\n\nTXID: ' + p.reference)) return;
   try{
-    await setDoc(doc(db,'users',p.uid), {uid:p.uid, isVip:true, vipStatus:'active', vipStart:act ? (ms(u.vipStart) || n) : n, vipExpiresAt:until,
+    await setDoc(doc(db,'users',p.uid), {uid:p.uid, isVip:true, vipStatus:'active', vipStart:act ? (ms(u.vipStart) || n) : n, vipExpiresAt:until, ...planFields(!life && p.planId === '14d', u, act),
       vipHistory:arrayUnion({action:'purchased', at:n, expiresAt:until, by:admin.email || admin.uid, paymentId:p.id})}, {merge:true});
     await updateDoc(doc(db,'payments',p.id), {status:'approved', reviewedAt:serverTimestamp(), reviewedBy:admin.email || admin.uid, vipExpiresAt:until});
     toast('Approved. VIP active ' + end + '.');
@@ -1371,12 +1399,17 @@ function rCp(){
 $('rules').textContent = `rules_version = '2';
 service cloud.firestore { match /databases/{db}/documents {
   function isAdmin(){ return request.auth != null && (
-    request.auth.uid in ['3BamPOOJCoW6KKvgv97laF6t4mI2'] ||
-    (request.auth.token.email_verified == true && request.auth.token.email in ['mdanalyzerhtto@gmail.com'])); }
+    request.auth.uid in ['3BamPOOJCoW6KKvgv97laF6t4mI2', 'CJzaeQwPTiUpH6pun6RNULMLVIx2'] ||
+    (request.auth.token.email_verified == true && request.auth.token.email in ['mdanalyzerhtto@gmail.com', 'mdadminhtto@gmail.com'])); }
   function signedIn(){ return request.auth != null; }
-  function vipKeys(){ return ['isVip','vipStatus','vipStart','vipExpiresAt','vipHistory']; }
+  function vipKeys(){ return ['isVip','vipStatus','vipStart','vipExpiresAt','vipHistory','vipPlan','vipFullUntil']; }
 
   function keys(){ return request.resource.data.diff(resource.data).affectedKeys(); }
+  // 14 day package daily limit: the count only goes up by 1, max 2 per Sri Lanka day
+  function dayNo() { return math.floor((request.time.toMillis() + 19800000) / 86400000); }
+  function dailyOk() { return !keys().hasAny(['anaDay','anaCount'])
+    || (request.resource.data.anaDay == dayNo() && request.resource.data.anaCount <= 2
+      && request.resource.data.anaCount == (resource.data.get('anaDay', 0) == dayNo() ? resource.data.get('anaCount', 0) + 1 : 1)); }
   // account-sharing flags: a member can raise them, never lower or remove them
   function flagsOk(){ return
        (!keys().hasAny(['suspicious_activity']) || request.resource.data.get('suspicious_activity', false) == true)
@@ -1394,7 +1427,7 @@ service cloud.firestore { match /databases/{db}/documents {
       && request.resource.data.get('suspicious_activity', false) == false && request.resource.data.get('sharing_alerts', 0) == 0);
     allow update: if isAdmin()
       || (request.auth.uid == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(vipKeys())
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['credits']) || request.resource.data.credits <= resource.data.credits) && flagsOk())
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['credits']) || request.resource.data.credits <= resource.data.credits) && flagsOk() && dailyOk())
       || (request.auth.uid == uid && resource.data.isVip == true
           && resource.data.vipExpiresAt <= request.time.toMillis()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVip','vipStatus'])
