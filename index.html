@@ -245,6 +245,20 @@ button.stat:hover{border-color:var(--line2);background:var(--raise)}
 
       <!-- ============ SIGNALS ============ -->
       <section id="t-signals" hidden>
+        <div class="card" id="tgBox">
+          <div class="bar"><h2 style="margin:0">Telegram groups</h2><span class="pill" id="tgState">Loading…</span><span class="sp"></span>
+            <div class="seg" id="tgSeg"><button type="button" data-f="on" aria-pressed="false">ON</button><button type="button" data-f="off" aria-pressed="false">OFF</button><button type="button" data-f="auto" aria-pressed="false">⏰ Schedule</button></div></div>
+          <div class="bar" style="margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line)"><b>MD AUTO ANALYZER</b><span class="sp"></span>
+            <div class="seg" id="tg_g1" role="group" aria-label="MD AUTO ANALYZER"><button type="button" data-f="on" aria-pressed="false">ON</button><button type="button" data-f="off" aria-pressed="false">OFF</button></div></div>
+          <div class="bar" style="margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line)"><b>XAUSNIPER</b><span class="sp"></span>
+            <div class="seg" id="tg_g2" role="group" aria-label="XAUSNIPER"><button type="button" data-f="on" aria-pressed="false">ON</button><button type="button" data-f="off" aria-pressed="false">OFF</button></div></div>
+          <p class="muted small" id="tgInfo" style="margin-top:8px"></p>
+          <p class="small" id="tgLast" role="status" style="margin-top:6px;font-weight:600;overflow-wrap:anywhere" hidden></p>
+          <div id="tgSched" hidden>
+            <div class="grid" style="margin-top:10px"><label>Auto ON (Sri Lanka time)<input type="time" id="tgOnAt"></label><label>Auto OFF<input type="time" id="tgOffAt"></label></div>
+            <button type="button" class="btn blue" id="tgSaveTimes" style="margin-top:10px">Save times</button>
+          </div>
+        </div>
         <form id="sf" class="card"><h2 id="sfTitle">Publish a signal</h2><div class="grid">
           <label>Pair<input name="pair" list="pairs" placeholder="XAU/USD" required></label>
           <label>Direction<select name="direction"><option>BUY</option><option>SELL</option></select></label>
@@ -402,7 +416,15 @@ const $ = id => document.getElementById(id), DAY = 864e5, STATUSES = ['Active','
 const ELBL = {pair:'Pair',direction:'Direction',timeframe:'Timeframe',status:'Status',entry:'Entry',stopLoss:'Stop loss',tp1:'TP1',tp2:'TP2',tp3:'TP3',tp4:'TP4',note:'Notes'};
 const PAIRS = 'XAU/USD XAG/USD BTC/USD EUR/USD GBP/USD USD/JPY USD/CHF AUDUSD USD/CAD NZD/USD EUR/JPY GBP/JPY EUR/GBP AUD/JPY'.split(' ');
 $('pairs').replaceChildren(...PAIRS.map(p => new Option(p)));
-$('sf').status.replaceChildren(...STATUSES.map(s => new Option(s)));
+/* 'Active' = the trade runs from this moment (market:true). 'Waiting for entry' = it runs once price touches the entry.
+   Both are stored as status 'Active' (an open signal); the market field tells them apart. */
+const WAIT = 'Waiting for entry', PICKS = [WAIT, ...STATUSES];
+const modeOf = s => s.market || s.filledAt ? 'Active' : WAIT;
+const pickOf = s => s.status !== 'Active' && STATUSES.includes(s.status) ? s.status : modeOf(s);
+const stored = v => v === WAIT ? 'Active' : v;
+/* what to write when the admin picks Active / Waiting for entry and it differs from before: counting starts again from now */
+const modeFields = (v, old) => (v === 'Active' || v === WAIT) && v !== modeOf(old) ? {market:v === 'Active', entryAt:serverTimestamp(), filledAt:deleteField()} : {};
+$('sf').status.replaceChildren(...PICKS.map(s => new Option(s)));
 
 /* ---------- sidebar toggle (page scroll is locked only while the drawer is open) ---------- */
 const sidebar = $('sidebar'), backdrop = $('sbBackdrop');
@@ -811,7 +833,9 @@ function start(){
   L(query(collection(db,'signals'), orderBy('createdAt','desc'), limit(200)), s => { signals = s.docs.map(d => ({id:d.id, ...d.data({serverTimestamps:'estimate'})})); rSig(); rOv(); rRes(); });
   L(collection(db,'packages'), s => {
     const list = s.docs.filter(d => d.id !== '_settings');
-    $('cpShow').checked = !!s.docs.find(d => d.id === '_settings')?.data().showCoupon;
+    const cfg = s.docs.find(d => d.id === '_settings')?.data() || {};
+    $('cpShow').checked = !!cfg.showCoupon;
+    if(cfg.tg || !s.metadata.fromCache){ tgCfg = {mode:'on', onAt:'06:00', offAt:'22:00', ...cfg.tg}; rTg(); }
     if(!list.length && !s.metadata.fromCache) Object.entries(PLANS).forEach(([id,[days,price]]) => setDoc(doc(db,'packages',id), {name:{'14d':'14 Days (2 Weeks)','30d':'1 Month (30d)','180d':'6 Months (180d)',life:'Lifetime VIP'}[id], days, price, active:true, used:0}).catch(fail));
     packs = list.map(d => ({...d.data(), id:d.id})).sort((a,b) => a.price - b.price); rPk(); });
   L(collection(db,'coupons'), s => { coupons = s.docs.map(d => ({...d.data(), id:d.id})); rCp(); });
@@ -825,6 +849,7 @@ function start(){
   L(collection(db,'voids'), s => { voids = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); rRes(); });
   klDirty = false; L(collection(db,'keyLevels'), s => { klDocs = Object.fromEntries(s.docs.map(d => [d.id, d.data({serverTimestamps:'estimate'})])); klExpire(); if(!klDirty) klLoad(); });
   const klT = setInterval(klExpire, 60000); unsubs.push(() => clearInterval(klT));
+  const tgT = setInterval(rTg, 5000); unsubs.push(() => clearInterval(tgT));
   expT = setInterval(() => { expire(); rVip(); rMem(); rPick(); rLead(); rOv(); }, 30000);
 }
 
@@ -940,17 +965,77 @@ function rOv(){
 
 /* ================= TELEGRAM ================= */
 const TG_API = 'https://delicate-bar-74ba.amayadissanayaka7.workers.dev';   // your Worker URL, e.g. 'https://md-signals.YOURNAME.workers.dev' (the bot token stays in the Worker)
-async function tgSend(id, type, signal, replyTo, changed){
-  if(!TG_API) return toast('Telegram is not set up yet: fill in TG_API in admin.html.');
+/* ON / OFF / schedule switch, shared by all admins (stored in packages/_settings, field "tg").
+   The schedule is checked at the moment of sending, so it works even if this page was closed when the time passed. */
+let tgCfg = null;   // null until loaded
+/* each group has its own switch (tg.g1 / tg.g2, ON unless saved as false) */
+const TG_GROUPS = {g1:'MD AUTO ANALYZER', g2:'XAUSNIPER'};
+const TG_WORKER_PICKS_GROUPS = true;   // set true only after the TG_API Worker sends to body.groups only
+const tgGroups = () => Object.keys(TG_GROUPS).filter(k => tgCfg?.[k] !== false);
+const mins = t => { const [h, m] = String(t).split(':').map(Number); return h*60 + m; };
+function tgOpen(now = Date.now()){
+  if(!tgCfg) return false;
+  if(tgCfg.mode !== 'auto') return tgCfg.mode === 'on';
+  const m = Math.floor((now + 19800000) / 60000) % 1440, a = mins(tgCfg.onAt), b = mins(tgCfg.offAt);   // Sri Lanka time
+  return a < b ? m >= a && m < b : m >= a || m < b;   // the second case runs past midnight
+}
+/* When the current ON period began. Updates of signals published before this are never sent to the groups. */
+function tgSince(now = Date.now()){
+  const from = tgCfg.since || 0;
+  if(tgCfg.mode !== 'auto') return from;
+  const ago = (Math.floor((now + 19800000) / 60000) - mins(tgCfg.onAt) + 1440) % 1440;   // minutes since the last auto ON
+  return Math.max(from, Math.floor(now / 60000) * 60000 - ago * 60000);
+}
+function rTg(){
+  if(!tgCfg) return;
+  const open = tgOpen(), auto = tgCfg.mode === 'auto';
+  $('tgState').textContent = open ? 'Sending ON' : 'Sending OFF';
+  $('tgState').className = 'pill ' + (open ? 'tp' : 'expired');
+  $('tgSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === tgCfg.mode));
+  $('tgSched').hidden = !auto;
+  Object.keys(TG_GROUPS).forEach(k => $('tg_' + k).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.f === 'on') === (tgCfg[k] !== false))));
+  $('tgInfo').textContent = auto ? 'Every day: ON at ' + tgCfg.onAt + ', OFF at ' + tgCfg.offAt + ' (Sri Lanka time). Next change: ' + (open ? 'OFF at ' + tgCfg.offAt : 'ON at ' + tgCfg.onAt) + '.'
+    : open ? 'Signals and updates are sent to Telegram.' : 'Nothing is sent to Telegram. The website still gets every signal.';
+  [['tgOnAt', tgCfg.onAt], ['tgOffAt', tgCfg.offAt]].forEach(([id, v]) => { const i = $(id); if(!i.dataset.edited) i.value = v; });
+}
+function tgSave(change, msg){
+  if(!tgCfg) return toast('Telegram settings are still loading.');
+  const since = tgOpen() ? tgSince() : Date.now();   // switching from OFF starts a new ON period
+  return setDoc(doc(db,'packages','_settings'), {tg:{...tgCfg, ...change, since}}, {merge:true}).then(() => toast(msg), fail);
+}
+seg('tgSeg', f => { tgSave({mode:f}, f === 'auto' ? 'Telegram schedule is on.' : 'Telegram sending turned ' + f.toUpperCase() + '.'); rTg(); });
+Object.entries(TG_GROUPS).forEach(([k, name]) => seg('tg_' + k, f => { tgSave({[k]:f === 'on'}, name + ' turned ' + f.toUpperCase() + '.'); rTg(); }));
+$('tgOnAt').oninput = $('tgOffAt').oninput = e => e.target.dataset.edited = '1';
+$('tgSaveTimes').onclick = () => {
+  const onAt = $('tgOnAt').value, offAt = $('tgOffAt').value;
+  if(!onAt || !offAt || onAt === offAt) return toast('Set two different times.');
+  delete $('tgOnAt').dataset.edited; delete $('tgOffAt').dataset.edited;
+  tgSave({onAt, offAt}, 'Schedule saved.');
+};
+
+/* the last Telegram result stays on screen (Signals tab), the toast disappears too fast to read */
+function tgNote(m){
+  toast(m);
+  $('tgLast').textContent = 'Last send (' + new Date().toLocaleTimeString('en-GB') + '): ' + m;
+  $('tgLast').hidden = false;
+}
+async function tgSend(id, type, signal, replyTo, changed, manual){
+  if(!TG_API) return tgNote('Telegram is not set up yet: fill in TG_API in admin.html.');
+  if(!tgOpen()) return tgNote(tgCfg ? 'Saved. Telegram is OFF, so nothing was sent to the groups.' : 'Telegram settings not loaded, so nothing was sent.');
+  const groups = tgGroups();
+  if(!groups.length) return tgNote('Both groups are OFF, so nothing was sent.');
+  if(!TG_WORKER_PICKS_GROUPS && groups.length < Object.keys(TG_GROUPS).length) return tgNote('Not sent: the signal Worker cannot send to one group only yet.');
+  if(!manual && type !== 'new' && ms(signals.find(x => x.id === id)?.createdAt) < tgSince()) return tgNote('Saved. This signal is from before Telegram was turned ON, so no update was sent.');
   try{
     const res = await fetch(TG_API.replace(/\/$/, '') + '/signal', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({idToken:await admin.getIdToken(), type, signal, replyTo, changed}), signal:AbortSignal.timeout(15000)});
-    const r = await res.json();
-    if(!r.ok) return toast('Telegram failed: ' + r.error);
-    toast('Sent to the Telegram group.');
+      body:JSON.stringify({idToken:await admin.getIdToken(), type, signal, replyTo, changed, groups}), signal:AbortSignal.timeout(15000)});
+    const raw = await res.text(); let r;
+    try{ r = JSON.parse(raw); }catch(e){ return tgNote('Telegram failed: Worker HTTP ' + res.status + ' · ' + raw.slice(0, 200)); }
+    if(!r.ok) return tgNote('Telegram failed: HTTP ' + res.status + ' · ' + (r.error || raw.slice(0, 200)));
+    tgNote(r.warn ? 'Sent to one group only. Failed: ' + r.warn : 'Sent to ' + groups.map(g => TG_GROUPS[g]).join(' + ') + '.');
     /* remember the first message, so later updates are sent as replies to it */
     if(!replyTo) await updateDoc(doc(db,'signals',id), {tgMessageId:r.messageId});
-  }catch(e){ toast('Telegram failed: ' + (e.code || e.message)); }
+  }catch(e){ tgNote('Telegram failed: ' + (e.code || e.name + ': ' + e.message)); }
 }
 
 /* ---------- result notifications (TP / SL / BE are marked by the admin) ---------- */
@@ -969,6 +1054,92 @@ async function notifyResult(s, status){
   catch(e){ toast('Notification not sent: ' + (e.code || e.message)); }
 }
 /* ================= 1. SIGNALS ================= */
+/* ---- Entry watch: an Active signal is "running" only after price touches its entry, counted from the time it was given ---- */
+const EW_MT = 'https://mdanalyzer-e7564-default-rtdb.firebaseio.com/mtfeed/XAUUSD/';
+const EW_BIN = {XAUUSD:'https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT', BTCUSD:'https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT'};
+const EW_PIP = {XAUUSD:0.1, BTCUSD:1};
+const ewState = (() => { try{ return JSON.parse(localStorage.getItem('entryWatch')) || {}; }catch(e){ return {}; } })();
+const ewPrice = {};
+const ewSave = () => { try{ localStorage.setItem('entryWatch', JSON.stringify(Object.fromEntries(Object.entries(ewState).slice(-100)))); }catch(e){} };
+/* s = {id, pid, dir (1 / -1), entry, tp1, from, filledAt} */
+function ewGet(s){
+  const key = [s.pid, s.dir, s.entry, s.from].join('|');
+  if(ewState[s.id]?.key !== key) ewState[s.id] = {key, upto:0};
+  if(s.filledAt) ewState[s.id].filledAt = s.filledAt;
+  return ewState[s.id];
+}
+/* candles [time, open, high, low, close] that reach back to `since`: the MT5 broker feed first, then Binance */
+async function ewRows(pid, since){
+  const json = async u => (await fetch(u, {cache:'no-store', signal:AbortSignal.timeout(9000)})).json();
+  if(pid === 'XAUUSD') try{
+    const live = await json(EW_MT + 'live.json');
+    if(live && (!live.open || Date.now() - live.ts < 6e5)) for(const tf of ['1m','5m','15m','1h']){
+      const j = await json(EW_MT + 'hist/' + tf + '.json'), rows = j && (j.rows || j.tf?.[tf]);
+      if(!rows?.length || +rows[0][0] > since) continue;
+      const all = new Map([...rows, ...(live.tf?.[tf] || [])].map(r => [+r[0], r]));
+      return [...all.values()].sort((a,b) => a[0] - b[0]);
+    }
+  }catch(e){ console.warn('entry watch MT5', e); }
+  const age = Date.now() - since, [iv, step] = age < 864e5 ? ['1m',6e4] : age < 432e6 ? ['5m',3e5] : age < 12096e5 ? ['15m',9e5] : ['1h',36e5];
+  const rows = await json(EW_BIN[pid] + '&interval=' + iv + '&limit=1500&startTime=' + (Math.floor(since / step) * step));
+  return Array.isArray(rows) ? rows : [];
+}
+function ewScan(s, w, rows){
+  for(let i = 0; i < rows.length && !w.filledAt && !w.missed; i++){
+    let [t, o, h, l, c] = rows[i].slice(0,5).map(Number);
+    if(t < s.from){ if(i !== rows.length - 1) continue; o = h = l = c; }   // candle the signal was given in: only the price now counts
+    else if(t < w.upto) continue;
+    if(w.fromAbove === undefined) w.fromAbove = o >= s.entry;
+    if(w.fromAbove ? l <= s.entry : h >= s.entry) w.filledAt = Math.max(t, s.from);
+    else if(s.tp1 && (s.dir > 0 ? h >= s.tp1 : l <= s.tp1)) w.missed = true;   // ran to TP1 without touching the entry
+    else if(t >= s.from) w.upto = t;
+  }
+}
+let ewBusy = false;
+async function ewTick(list){
+  if(ewBusy) return; ewBusy = true;
+  try{
+    for(const pid of new Set(list.map(s => s.pid))){
+      if(!EW_BIN[pid]) continue;
+      const mine = list.filter(s => s.pid === pid);
+      const since = Math.min(...mine.map(s => { const w = ewGet(s); return w.filledAt || w.missed ? Date.now() - 36e5 : w.upto || s.from; }));
+      try{
+        const rows = await ewRows(pid, since); if(!rows.length) continue;
+        ewPrice[pid] = +rows[rows.length-1][4];
+        mine.forEach(s => ewScan(s, ewGet(s), rows));
+      }catch(e){ console.warn('entry watch', e); }
+    }
+    ewSave();
+  }finally{ ewBusy = false; }
+}
+/* null = no price feed for this pair */
+function ewLabel(s){
+  if(!EW_BIN[s.pid]) return s.market === false ? {state:'waiting', text:'Waiting for entry'} : null;
+  const w = ewGet(s), p = ewPrice[s.pid];
+  if(w.missed && !w.filledAt) return {state:'missed', text:'Entry missed'};
+  if(!w.filledAt) return {state:'waiting', text:p ? 'Waiting for entry' : 'Checking entry…'};
+  const v = p ? (p - s.entry) * s.dir / EW_PIP[s.pid] : null;
+  return {state:'running', pips:v, text:'Running' + (v === null ? '' : ' ' + (v >= 0 ? '+' : '') + v.toFixed(1) + ' pips')};
+}
+const ewPid = p => { const id = String(p || '').toUpperCase().replace(/[^A-Z]/g,''); return id === 'GOLD' ? 'XAUUSD' : id; };
+const ewOf = s => ({id:s.id, pid:ewPid(s.pair), dir:s.direction === 'BUY' ? 1 : -1, entry:num(s.entry), tp1:num(s.tp1), from:ms(s.entryAt) || ms(s.createdAt), market:s.market, filledAt:s.market ? ms(s.entryAt) || ms(s.createdAt) : ms(s.filledAt)});
+const ewSaved = new Set();
+setInterval(async () => {
+  if(!admin) return;
+  const active = signals.filter(s => s.status === 'Active'), list = active.map(ewOf);
+  if(!list.length) return;
+  await ewTick(list);
+  list.forEach((s, i) => {
+    const x = ewLabel(s), o = document.querySelector('[data-ew="' + s.id + '"]');
+    if(x && o) o.textContent = x.text;
+    const at = ewState[s.id]?.filledAt, key = s.id + ':' + at;
+    if(at && !active[i].filledAt && !ewSaved.has(key)){   // saved once, so every member gets the same entry time
+      ewSaved.add(key);
+      updateDoc(doc(db,'signals',s.id), {filledAt:at}).catch(e => { ewSaved.delete(key); console.warn(e); });
+    }
+  });
+}, 5000);
+
 // highest TP reached, kept when the status later becomes BE Hit / SL Hit / Closed
 const tpNum = st => +(/^TP(\d)/.exec(st || '')?.[1] || 0);
 // 'status' = normal progress of an open signal; 'result' = a finished result was rewritten (members see "Edited")
@@ -976,10 +1147,14 @@ const stKind = (from, to) => from === 'Active' || (tpNum(from) && (/^(SL|BE)/.te
 const tpHit = (st, old = {}) => st === 'Active' ? 0 : tpNum(st) || old.tpHit || tpNum(old.status);
 let editId = '';
 const sf = $('sf');
-function resetSf(){ editId = ''; sf.reset(); $('sfTitle').textContent = 'Publish a signal'; $('sfGo').textContent = 'Publish signal'; $('sfCancel').hidden = true; $('sfErr').textContent = ''; }
+function resetSf(){ editId = ''; sf.reset(); $('sfTitle').textContent = 'Publish a signal'; $('sfGo').textContent = 'Publish signal'; $('sfCancel').hidden = true; $('sfCancel').textContent = 'Cancel edit'; $('sfErr').textContent = ''; }
 $('sfCancel').onclick = resetSf;
+function fillSf(s, status){
+  const f = sf.elements; f.pair.value = s.pair || ''; f.direction.value = s.direction; f.timeframe.value = s.timeframe; f.status.value = status;
+  ['entry','stopLoss','tp1','tp2','tp3','tp4','note'].forEach(k => f[k].value = s[k] || '');
+}
 sf.onsubmit = async e => { e.preventDefault();
-  const f = sf.elements, d = {pair:f.pair.value.trim().toUpperCase(), direction:f.direction.value, timeframe:f.timeframe.value, status:f.status.value,
+  const f = sf.elements, d = {pair:f.pair.value.trim().toUpperCase(), direction:f.direction.value, timeframe:f.timeframe.value, status:stored(f.status.value),
     entry:num(f.entry.value), stopLoss:num(f.stopLoss.value), tp1:num(f.tp1.value), tp2:num(f.tp2.value) || null, tp3:num(f.tp3.value) || null, tp4:num(f.tp4.value) || null, note:f.note.value.trim()};
   const dir = d.direction === 'BUY' ? 1 : -1, bad = !d.pair ? 'Enter a pair.' : !(d.entry && d.stopLoss && d.tp1) ? 'Entry, stop loss and TP1 must be numbers above 0.'
     : (d.entry - d.stopLoss)*dir <= 0 ? 'For ' + d.direction + ', stop loss must be ' + (dir > 0 ? 'below' : 'above') + ' entry.'
@@ -990,17 +1165,19 @@ sf.onsubmit = async e => { e.preventDefault();
     : d.tp4 && (d.tp4 - d.tp3)*dir <= 0 ? 'TP4 must be beyond TP3.' : '';
   $('sfErr').textContent = bad; if(bad) return;
   $('sfGo').disabled = true;
-  const toTg = f.tg.checked;
+  const toTg = f.tg.checked, pick = f.status.value;
   try{
     if(editId){
       const old = signals.find(x => x.id === editId) || {}, changed = Object.keys(ELBL).filter(k => String(d[k] ?? '') !== String(old[k] ?? ''));
+      const mf = modeFields(pick, old);
+      if('market' in mf && !changed.includes('status')) changed.push('status');
       if(!changed.length){ toast('No changes to save.'); resetSf(); return; }
-      await updateDoc(doc(db,'signals',editId), {...d, tpHit:tpHit(d.status, old), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:changed.map(k => k === 'status' ? stKind(old.status, d.status) : k), ...(changed.some(k => !['status','note','timeframe'].includes(k)) ? {levelsAt:serverTimestamp()} : {}), ...(changed.includes('status') && d.status === 'Active' ? {auto:false} : {}), editCount:increment(1)});
+      await updateDoc(doc(db,'signals',editId), {...d, tpHit:tpHit(d.status, old), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:changed.map(k => k === 'status' ? stKind(old.status, d.status) : k), ...(changed.some(k => !['status','note','timeframe'].includes(k)) ? {levelsAt:serverTimestamp()} : {}), ...(changed.includes('status') && d.status === 'Active' ? {auto:false} : {}), ...(changed.some(k => ['pair','direction','entry'].includes(k)) ? {entryAt:serverTimestamp(), filledAt:deleteField()} : {}), ...mf, editCount:increment(1)});
       if(changed.includes('status')) notifyResult({...d, tpHit:tpHit(d.status, old)}, d.status);
       toast('Signal Edit published, live for all users (' + changed.map(k => ELBL[k]).join(', ') + ').');
       if(toTg) tgSend(editId, 'edit', {...d, status:shownStatus(d.status, {...d, tpHit:tpHit(d.status, old)})}, old.tgMessageId, changed.map(k => ELBL[k]).join(', '));
     }
-    else{ const ref = await addDoc(collection(db,'signals'), {...d, tpHit:tpHit(d.status), published:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:admin.email || admin.uid}); toast('Signal published.');
+    else{ const ref = await addDoc(collection(db,'signals'), {...d, tpHit:tpHit(d.status), ...(pick === 'Active' ? {market:true} : pick === WAIT ? {market:false} : {}), published:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:admin.email || admin.uid}); toast('Signal published.');
       if(toTg) tgSend(ref.id, 'new', d); }
     resetSf();
   }catch(x){ fail(x); } finally{ $('sfGo').disabled = false; }
@@ -1008,19 +1185,25 @@ sf.onsubmit = async e => { e.preventDefault();
 function rSig(){
   $('sigCount').textContent = signals.length + ' total · ' + signals.filter(s => s.status === 'Active').length + ' active';
   $('sigList').replaceChildren(...(signals.length ? signals.map(s => {
-    const st = h('select'); st.setAttribute('aria-label','Status'); STATUSES.forEach(x => st.add(new Option(x))); st.value = STATUSES.includes(s.status) ? s.status : 'Active';
-    st.onchange = () => updateDoc(doc(db,'signals',s.id), {status:st.value, tpHit:tpHit(st.value, s), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:[stKind(s.status, st.value)], editCount:increment(1), ...(st.value === 'Active' ? {auto:false} : {})}).then(() => { toast('Status set to ' + st.value + '.'); notifyResult(s, st.value); tgSend(s.id, 'status', {...s, status:shownStatus(st.value, s)}, s.tgMessageId); }, fail);
+    const st = h('select'); st.setAttribute('aria-label','Status'); PICKS.forEach(x => st.add(new Option(x))); st.value = pickOf(s);
+    st.onchange = () => { const v = stored(st.value), mf = modeFields(st.value, s);
+      updateDoc(doc(db,'signals',s.id), {status:v, tpHit:tpHit(v, s), updatedAt:serverTimestamp(), editedAt:serverTimestamp(), editedBy:admin.email || admin.uid, editedFields:[stKind(s.status, v)], editCount:increment(1), ...(v === 'Active' ? {auto:false} : {}), ...mf}).then(() => { toast('Status set to ' + st.value + '.'); notifyResult(s, v); tgSend(s.id, 'status', {...s, status:shownStatus(v, s)}, s.tgMessageId); }, fail); };
     const edit = h('button','btn sm','Edit'), del = h('button','btn sm danger','Delete');
-    edit.onclick = () => { const f = sf.elements; editId = s.id; f.pair.value = s.pair || ''; f.direction.value = s.direction; f.timeframe.value = s.timeframe; f.status.value = st.value;
-      f.entry.value = s.entry || ''; f.stopLoss.value = s.stopLoss || ''; f.tp1.value = s.tp1 || ''; f.tp2.value = s.tp2 || ''; f.tp3.value = s.tp3 || ''; f.tp4.value = s.tp4 || ''; f.note.value = s.note || '';
+    edit.onclick = () => { resetSf(); editId = s.id; fillSf(s, pickOf(s));
       $('sfTitle').textContent = 'Edit signal · ' + s.pair; $('sfGo').textContent = 'Save changes'; $('sfCancel').hidden = false; scrollTo({top:0, behavior:'smooth'}); };
+    /* send an old signal again: the form is filled and it is published as a NEW signal, the old one stays as it is */
+    const again = h('button','btn sm blue','Send again');
+    again.onclick = () => { resetSf(); fillSf(s, s.market ? 'Active' : WAIT);
+      $('sfTitle').textContent = 'Send again · ' + s.pair + ' ' + s.direction; $('sfCancel').textContent = 'Cancel'; $('sfCancel').hidden = false; scrollTo({top:0, behavior:'smooth'}); };
     del.onclick = () => confirm('Delete the ' + s.pair + ' ' + s.direction + ' signal? It disappears from the site immediately.') && deleteDoc(doc(db,'signals',s.id)).then(() => toast('Signal deleted.'), fail);
     const tg = h('button','btn sm', s.tgMessageId ? 'Resend to Telegram' : 'Send to Telegram');
-    tg.onclick = () => confirm('Send the ' + s.pair + ' ' + s.direction + ' signal to the Telegram group?') && tgSend(s.id, 'new', s);
+    tg.onclick = () => !tgOpen() ? toast('Telegram is OFF. Turn it ON to send.') : confirm('Send the ' + s.pair + ' ' + s.direction + ' signal to the Telegram group?') && tgSend(s.id, 'new', s, undefined, undefined, true);
     const lv = (k, v) => h('div','', h('span','',k), v ? String(v) : '—');
-    return h('article','card sig ' + s.direction, h('div','top', h('b','',s.pair), h('span','dir ' + s.direction, s.direction), h('span','pill none',s.timeframe), shownStatus(s.status, s) !== s.status ? h('span','pill tp', shownStatus(s.status, s) + ' · ' + tpGain(s, tpHit(s.status, s))) : '', h('span','sp'), st),
+    const ew = s.status === 'Active' ? ewLabel(ewOf(s)) : null, ewPill = ew ? h('span','pill warn', ew.text) : '';
+    if(ew) ewPill.dataset.ew = s.id;
+    return h('article','card sig ' + s.direction, h('div','top', h('b','',s.pair), h('span','dir ' + s.direction, s.direction), h('span','pill none',s.timeframe), ewPill, shownStatus(s.status, s) !== s.status ? h('span','pill tp', shownStatus(s.status, s) + ' · ' + tpGain(s, tpHit(s.status, s))) : '', h('span','sp'), st),
       h('div','lv', lv('Entry',s.entry), lv('Stop loss',s.stopLoss), lv('TP1',s.tp1), s.tp2 ? lv('TP2',s.tp2) : '', s.tp3 ? lv('TP3',s.tp3) : '', s.tp4 ? lv('TP4',s.tp4) : ''),
-      s.note ? h('p','muted',s.note) : '', h('div','top', h('span','muted small','Published ' + fT(ms(s.createdAt)) + ' · Updated ' + fT(ms(s.updatedAt)) + (s.editCount ? ' · Edited ' + s.editCount + '×' : '')), h('span','sp'), tg, edit, del));
+      s.note ? h('p','muted',s.note) : '', h('div','top', h('span','muted small','Published ' + fT(ms(s.createdAt)) + ' · Updated ' + fT(ms(s.updatedAt)) + (s.editCount ? ' · Edited ' + s.editCount + '×' : '')), h('span','sp'), again, tg, edit, del));
   }) : [h('div','empty','No signals yet. Publish the first one above.')]));
 }
 
